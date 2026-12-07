@@ -147,3 +147,31 @@ describe("lead import summaries", () => {
     expect(describeNotification("lead_created", { imported: 1, actor: "Diny" })).toMatchObject({ lines: ["📥 1 lead imported", "By: Diny"], path: "/leads" });
   });
 });
+
+describe("untouched new leads alert", () => {
+  it("names one lead, with its phone, and opens it", () => {
+    const d = describeNotification("lead_untouched", { count: 1, days: 3, leads: [{ lead_id: "L1", name: "Asha", phone: "+919876500001", days: 4 }] });
+    expect(d.lines).toEqual(["⏰ New lead not touched for 4 days", "Lead: Asha", "Phone: +919876500001", "Still in New: call, add a note or move it on."]);
+    expect(d).toMatchObject({ path: "/leads/L1", label: "Open lead" });
+  });
+
+  it("lists several (owners named for admins) and opens the New step of the pipeline", () => {
+    const d = describeNotification("lead_untouched", {
+      team: true, count: 12, days: 3,
+      leads: [{ lead_id: "a", name: "One", owner: "Bala", days: 9 }, { lead_id: "b", name: "Two", owner: "Asha", days: 1 }],
+    });
+    expect(d.lines).toEqual([
+      "⏰ 12 new leads not touched for 3+ days", "• One (Bala) — 9 days", "• Two (Asha) — 1 day", "…and 10 more",
+      "Still in New: call, add a note or move them on.",
+    ]);
+    expect(d).toMatchObject({ path: "/pipeline?step=new", label: "Open pipeline" });
+  });
+
+  it("names the company for the super admin", () => {
+    const d = describeNotification("lead_untouched", {
+      team: true, count: 1, company: "Star Gardens", company_id: "c1", leads: [{ lead_id: "L9", name: "Hari", owner: "Abhi", days: 5 }],
+    });
+    expect(d.lines.slice(0, 4)).toEqual(["⏰ New lead not touched for 5 days", "🏢 Star Gardens", "Lead: Hari", "Owner: Abhi"]);
+    expect(d.path).toBe(`/switch?company=c1&next=${encodeURIComponent("/leads/L9")}`);
+  });
+});

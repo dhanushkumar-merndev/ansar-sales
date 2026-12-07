@@ -8,7 +8,7 @@ export type NotificationKind =
   | "digest_sales" | "digest_admin" | "digest_finance" | "ads_client_new" | "ad_account_problem"
   | "lead_handed_off" | "project_assigned" | "phase_assigned" | "phase_due_soon" | "phase_overdue" | "phase_submitted"
   | "phase_changes" | "project_at_risk" | "site_visit_reminder" | "payment_due" | "payment_overdue" | "payment_received"
-  | "boq_status" | "snag_assigned" | "project_completed" | "client_feedback";
+  | "boq_status" | "snag_assigned" | "project_completed" | "client_feedback" | "lead_untouched";
 
 const TEAM: AppRole[] = ["admin", "architect_manager", "landscape_designer", "execution"];
 
@@ -17,6 +17,7 @@ export const NOTIFICATION_KINDS: { kind: NotificationKind; label: string; descri
   { kind: "lead_assigned", label: "Lead assigned to you", description: "When someone else assigns or reassigns a lead to you.", roles: ["admin", "sales"] },
   { kind: "follow_up_changed", label: "Follow-up scheduled for you", description: "When someone else schedules or reschedules a task on your lead.", roles: ["admin", "sales"] },
   { kind: "digest_sales", label: "Morning task list", description: "9 AM IST: today's tasks and anything overdue.", roles: ["admin", "sales"] },
+  { kind: "lead_untouched", label: "Untouched new leads", description: "9 AM–9 PM IST, when a lead is still New with no call, note or change for 3 days. Admins get the team's.", roles: ["admin", "sales"] },
   { kind: "lead_created", label: "New leads", description: "When a team member adds a lead.", roles: ["admin"] },
   { kind: "lead_closed", label: "Leads won or lost", description: "When a lead is marked won or lost.", roles: ["admin"] },
   { kind: "digest_admin", label: "Daily team report", description: "8 PM IST: each salesperson's leads, tasks done, overdue and wins.", roles: ["admin"] },

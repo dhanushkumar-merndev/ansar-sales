@@ -89,7 +89,7 @@ export type NotificationKind =
   | "ads_client_new" | "ad_account_problem"
   | "lead_handed_off" | "project_assigned" | "phase_assigned" | "phase_due_soon" | "phase_overdue" | "phase_submitted"
   | "phase_changes" | "project_at_risk" | "site_visit_reminder" | "payment_due" | "payment_overdue" | "payment_received"
-  | "boq_status" | "snag_assigned" | "project_completed" | "client_feedback" | "whatsapp_paused";
+  | "boq_status" | "snag_assigned" | "project_completed" | "client_feedback" | "whatsapp_paused" | "lead_untouched";
 
 const MEMBER_ROLE: Record<string, string> = { architect_manager: "Architect manager", landscape_designer: "Landscape designer", execution: "Execution manager" };
 
@@ -106,6 +106,7 @@ export type ClaimedNotification = {
 };
 
 type Task = { id: string; task: string; due_at: string; lead_name: string; overdue: boolean };
+type UntouchedLead = { lead_id: string; name: string; phone?: string | null; owner?: string | null; days: number };
 type TeamRow = {
   name: string; active: number; new_today: number; done_today: number; overdue: number; won_today: number;
   actions_today: number; last_activity: string | null;
@@ -242,6 +243,27 @@ export function describeNotification(kind: NotificationKind, payload: Record<str
       // Bell only (filed by the database when an alert has to wait for the WhatsApp window).
       return fin(["⏸️ WhatsApp alerts paused", "WhatsApp only lets the CRM message you for 24 hours after your last message to it.",
         "Send any message to the CRM's WhatsApp number to get the waiting alerts."], "/settings", [], "Open settings");
+    case "lead_untouched": {
+      // Still in "New", nobody touched it for `days` days. Owners get their own leads; admins (`team`) the company's.
+      const leads = (p.leads as UntouchedLead[] | undefined) ?? [];
+      const count = Number(p.count) || leads.length;
+      const days = Number(p.days) || 3;
+      const ago = (d: number) => `${d} day${d === 1 ? "" : "s"}`;
+      if (count === 1 && leads[0]) {
+        const l = leads[0];
+        return fin([
+          `⏰ New lead not touched for ${ago(l.days)}`, `Lead: ${l.name}`, ...(s(l.phone) ? [`Phone: ${l.phone}`] : []),
+          ...(p.team && s(l.owner) ? [`Owner: ${l.owner}`] : []),
+          "Still in New: call, add a note or move it on.",
+        ], `/leads/${l.lead_id}`, [], "Open lead");
+      }
+      return fin([
+        `⏰ ${count} new leads not touched for ${days}+ days`,
+        ...leads.map((l) => `• ${l.name}${p.team && s(l.owner) ? ` (${l.owner})` : ""} — ${ago(l.days)}`),
+        ...(count > leads.length ? [`…and ${count - leads.length} more`] : []),
+        "Still in New: call, add a note or move them on.",
+      ], "/pipeline?step=new", [], "Open pipeline");
+    }
 
     // ----- Projects (Star Gardens) -----
     case "lead_handed_off":
