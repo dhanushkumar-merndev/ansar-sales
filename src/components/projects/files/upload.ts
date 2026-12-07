@@ -1,16 +1,39 @@
 "use client";
 
 import { toast } from "sonner";
+import { DriveUnreachable, uploadToDrive } from "@/lib/drive-upload";
 import { MULTIPART_ABOVE, UploadCancelled as Cancelled, uploadObject } from "@/lib/multipart-upload";
 import { formatBytes } from "@/lib/projects";
 import { PROJECT_FILE_MAX_BYTES, PROJECT_FILE_TYPES, projectFileExt } from "@/lib/storage-paths";
-import { registerProjectUpload, signProjectUpload } from "@/server/actions/project-files";
+import { registerProjectUpload, signProjectUpload, startProjectUpload } from "@/server/actions/project-files";
 
 export const PROJECT_FILE_ACCEPT = Object.keys(PROJECT_FILE_TYPES).map((e) => `.${e}`).join(",");
 
 /** Uploads one file straight to Tigris (the server signs each request after checking access, type and quota). Returns its key. */
 function send(folderId: string, file: File, signal: AbortSignal, onProgress: (sent: number) => void) {
   return uploadObject({ file, first: `req:${folderId}:${file.size}:${projectFileExt(file.name)}`, sign: signProjectUpload, signal, onProgress });
+}
+
+/**
+ * One file: to Google Drive when the company connected it (the server opens the session), otherwise, or
+ * when Drive can't be reached from this browser, to Tigris as before. Then registers it.
+ */
+async function sendAndRegister(folderId: string, file: File, fileId: string | undefined, signal: AbortSignal, onProgress: (sent: number) => void) {
+  const name = file.name.slice(0, 200);
+  const ext = projectFileExt(file.name);
+  const start = await startProjectUpload({ folderId, size: file.size, ext, name, fileId });
+  if (!start.ok) return start;
+  if (start.data.backend === "drive") {
+    try {
+      const driveFileId = await uploadToDrive(start.data.sessionUrl, file, signal, onProgress);
+      return registerProjectUpload({ folderId, path: start.data.path, name, fileId, drive: { fileId: driveFileId, token: start.data.token } });
+    } catch (e) {
+      if (!(e instanceof DriveUnreachable)) throw e;
+      onProgress(0);
+    }
+  }
+  const key = await send(folderId, file, signal, onProgress);
+  return registerProjectUpload({ folderId, path: key, name, fileId });
 }
 
 /**
@@ -45,7 +68,7 @@ export async function uploadProjectFiles(folderId: string, picked: File[], opts:
       if (file.size > PROJECT_FILE_MAX_BYTES) { failed.push(`${file.name}: larger than 5 GB`); doneBytes += file.size; continue; }
       if (file.size === 0) { failed.push(`${file.name}: empty file`); continue; }
       try {
-        const key = await send(folderId, file, ctrl.signal, (sent) => {
+        const r = await sendAndRegister(folderId, file, opts.fileId, ctrl.signal, (sent) => {
           const now = Date.now();
           if (now - last < 200) return;
           last = now;
@@ -53,7 +76,6 @@ export async function uploadProjectFiles(folderId: string, picked: File[], opts:
         });
         doneBytes += file.size;
         toast.loading(label(i, 0), { id: toastId, action: cancel, duration: Infinity });
-        const r = await registerProjectUpload({ folderId, path: key, name: file.name.slice(0, 200), fileId: opts.fileId });
         if (!r.ok) { failed.push(`${file.name}: ${r.error}`); continue; }
         ok++;
         opts.onUploaded?.();

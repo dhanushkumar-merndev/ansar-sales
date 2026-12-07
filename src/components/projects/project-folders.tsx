@@ -17,6 +17,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useLiveQuery } from "@/hooks/use-live-query";
+import { useOpenOnDoubleClick } from "@/hooks/use-open-on-double-click";
 import { PROJECT_TABLES } from "@/lib/permissions";
 import { fetchFolderColors, fetchMonthProjects, fetchProjectMonths, type ProjectQuery } from "@/lib/project-queries";
 import { groupYears, MONTH_NAMES, type ProjectListItem } from "@/lib/projects";
@@ -138,8 +139,9 @@ function TileSkeleton() {
 }
 
 /**
- * A folder you open: a big tinted folder, its name and what's inside. Right-click (or the ⋯ button on touch
- * screens) to open it in a new tab, copy its link or change its colour.
+ * A folder you open: a big tinted folder, its name and what's inside. Like a file manager, a mouse click
+ * selects it and a double-click opens it; a tap (touch) or Enter opens it straight away. Right-click (or the
+ * ⋯ button on touch screens) to open it in a new tab, copy its link or change its colour.
  */
 function FolderTile({ color, title, subtitle, lines, late, onOpen, href, onColor, custom, badge, children, bar }: {
   color: StageColor; title: string; subtitle?: string; lines: string[]; late: number; onOpen: () => void; href: string;
@@ -148,12 +150,13 @@ function FolderTile({ color, title, subtitle, lines, late, onOpen, href, onColor
   bar?: { pct: number; label: string; bad?: boolean };
 }) {
   const hex = stageHex(color);
+  const openProps = useOpenOnDoubleClick(onOpen);
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        <div className="group relative flex overflow-hidden rounded-xl border transition-colors hover:bg-accent/30 focus-within:ring-2 focus-within:ring-ring"
+        <div className="group relative flex overflow-hidden rounded-xl border transition-colors select-none hover:bg-accent/30 focus-within:bg-accent/40 focus-within:ring-2 focus-within:ring-ring"
           style={{ borderColor: `${hex}40`, background: `${hex}0d` }}>
-          <button type="button" onClick={onOpen} aria-label={`Open ${title}${subtitle ? ` ${subtitle}` : ""}`}
+          <button type="button" aria-label={`Open ${title}${subtitle ? ` ${subtitle}` : ""}`} {...openProps}
             className="flex min-w-0 flex-1 flex-col items-start gap-2 p-4 text-left focus-visible:outline-none">
             <span className="flex w-full items-start gap-2">
               <Folder className="size-11 shrink-0 transition-transform group-hover:-translate-y-0.5" strokeWidth={1.5} style={{ color: hex, fill: `${hex}33` }} aria-hidden />

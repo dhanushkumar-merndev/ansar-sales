@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { BrandName } from "@/components/app/brand";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { PageHeader } from "@/components/common/page-header";
+import { DriveSettings } from "@/components/settings/drive-settings";
 import { NotificationsCard } from "@/components/settings/notifications-card";
 import { PipelineSettings } from "@/components/settings/pipeline-settings";
 import { TableColumnsCard } from "@/components/settings/table-columns-card";
@@ -30,25 +31,32 @@ import { changePassword } from "@/server/actions/auth";
 import { createTelegramLink, disconnectTelegram, sendTestNotification } from "@/server/actions/telegram";
 
 /** `whatsappNumber`: the CRM's WhatsApp business number (digits), or null when WhatsApp isn't set up. */
-export function SettingsView({ whatsappNumber = null }: { whatsappNumber?: string | null }) {
+export function SettingsView({ whatsappNumber = null, driveConfigured = false }: { whatsappNumber?: string | null; driveConfigured?: boolean }) {
   const profile = useProfile();
   const { params, set } = useUrlState();
   const isAdmin = profile.role === "admin";
-  const tab = isAdmin && params.get("tab") === "pipeline" ? "pipeline" : "account";
+  const withDrive = isAdmin && profile.features.includes("projects");
+  const asked = params.get("tab");
+  const tab = isAdmin && asked === "pipeline" ? "pipeline" : withDrive && asked === "drive" ? "drive" : "account";
   return (
     <div className="w-full space-y-6">
       <PageHeader
         title="Settings"
         description={tab === "pipeline"
           ? `Lead stages of ${profile.company.name}.`
+          : tab === "drive" ? `Where ${profile.company.name}'s project files are stored.`
           : `Your account credentials, workspace profile and ${whatsappNumber ? "Telegram / WhatsApp alerts" : "Telegram reminder integration"}.`}
       />
       {isAdmin ? (
-        <Tabs value={tab} onValueChange={(v) => set({ tab: v === "pipeline" ? "pipeline" : null })}>
-          <TabsList><TabsTrigger value="account">Account</TabsTrigger><TabsTrigger value="pipeline">Pipeline</TabsTrigger></TabsList>
+        <Tabs value={tab} onValueChange={(v) => set({ tab: v === "account" ? null : v })}>
+          <TabsList>
+            <TabsTrigger value="account">Account</TabsTrigger>
+            <TabsTrigger value="pipeline">Pipeline</TabsTrigger>
+            {withDrive ? <TabsTrigger value="drive">Google Drive</TabsTrigger> : null}
+          </TabsList>
         </Tabs>
       ) : null}
-      {tab === "pipeline" ? <PipelineSettings /> : <AccountSettings whatsappNumber={whatsappNumber} />}
+      {tab === "pipeline" ? <PipelineSettings /> : tab === "drive" ? <DriveSettings configured={driveConfigured} /> : <AccountSettings whatsappNumber={whatsappNumber} />}
     </div>
   );
 }

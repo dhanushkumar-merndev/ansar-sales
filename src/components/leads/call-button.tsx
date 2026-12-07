@@ -120,7 +120,10 @@ export function useLeadCall(leadId: string, phone: string, onLogged?: () => void
     const id = await logged.current;
     if (!id) { toast.error("The call wasn't logged, so it can't be saved."); return false; }
     await halt();
-    const r = await finishCall({ activityId: id, outcome: c.outcome, note: c.note || undefined, stageId: c.stageId, temperature: c.temperature });
+    const r = await finishCall({
+      activityId: id, outcome: c.outcome, note: c.note || undefined, stageId: c.stageId, temperature: c.temperature,
+      ...(c.lostReason ? { lostReason: c.lostReason, lostNote: c.lostNote || undefined } : {}),
+    });
     if (!r.ok) { toast.error(r.fieldErrors?.note?.[0] ?? r.error); return false; }
     toast.success("Call saved");
     onLogged?.();

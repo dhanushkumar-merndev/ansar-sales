@@ -4,7 +4,7 @@ import { startTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  CalendarClock, ChartColumn, ChevronsUpDown, ClipboardList, Contact, FolderKanban, FolderOpen, IndianRupee, LayoutDashboard, LogOut, MapPin, Megaphone, Settings, Users, UsersRound, Wallet, Workflow,
+  CalendarClock, ChartColumn, ChevronsUpDown, ClipboardList, Contact, FolderKanban, FolderOpen, IndianRupee, LayoutDashboard, LogOut, MapPin, Megaphone, Route, Settings, Users, UsersRound, Wallet, Workflow,
 } from "lucide-react";
 import { CompanySwitcher } from "@/components/app/company-switcher";
 import { useProfile } from "@/components/providers/profile-provider";
@@ -34,6 +34,7 @@ const ITEMS: Record<NavKey, { label: string; href: string; icon: React.Component
   "my-work": { label: "My work", href: "/my-work", icon: ClipboardList },
   team: { label: "Team", href: "/team", icon: UsersRound },
   leads: { label: "Leads", href: "/leads", icon: Contact },
+  pipeline: { label: "Pipeline", href: "/pipeline", icon: Route },
   "follow-ups": { label: "Follow-ups", href: "/follow-ups", icon: CalendarClock },
   projects: { label: "Projects", href: "/projects", icon: FolderKanban },
   "site-visits": { label: "Site visits", href: "/site-visits", icon: MapPin },

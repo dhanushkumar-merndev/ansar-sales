@@ -5,6 +5,7 @@ import { dbError } from "@/lib/errors";
 import { presignGet } from "@/lib/storage";
 import { passwordSchema, usernameSchema } from "@/lib/validation";
 import { runAction } from "@/server/action-utils";
+import { driveFileFor, signedFileLink } from "@/server/drive";
 import { provisionLogin, setAuthBan, setAuthPassword } from "@/server/provision-login";
 
 // ----- Staff: client logins for a project (admin or the project's architect manager) -----
@@ -46,6 +47,8 @@ export async function portalFileUrl(input: unknown) {
     const { data, error } = await supabase.rpc("portal_file_access", { p_version_id: d.versionId, p_download: d.download });
     if (error) return dbError(error);
     const f = data as { path: string; name: string };
+    // On Google Drive: a signed link to the app's streaming route (the portal check above allowed it).
+    if (await driveFileFor(f.path)) return { ok: true, data: { url: signedFileLink(d.versionId, d.download) } };
     const url = await presignGet("projects", f.path, { expiresIn: 600, ...(d.download ? { downloadName: f.name } : {}) });
     return { ok: true, data: { url } };
   });

@@ -18,6 +18,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useOpenOnDoubleClick } from "@/hooks/use-open-on-double-click";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useUrlState } from "@/hooks/use-url-state";
 import { SEARCH_DEBOUNCE_MS } from "@/lib/constants";
@@ -373,9 +374,10 @@ function SubfolderTile({ folder, subfolders, onOpen, onArchive, onDrop, onDropFi
   folder: ProjectFolder; subfolders: number; onOpen: () => void; onArchive?: () => void; onDrop: (files: File[]) => void; onDropFile: (fileId: string) => void;
 }) {
   const drop = useFolderDrop(onDrop, onDropFile);
+  const openProps = useOpenOnDoubleClick(onOpen);
   const tile = (
-    <button type="button" {...drop.props} onClick={onOpen}
-      className={cn("flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left hover:bg-accent/30", drop.over && "border-sky-400/70 bg-sky-400/10")}>
+    <button type="button" {...drop.props} {...openProps}
+      className={cn("flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left select-none hover:bg-accent/30 focus-visible:outline-none focus:bg-accent/40 focus:ring-2 focus:ring-ring", drop.over && "border-sky-400/70 bg-sky-400/10")}>
       <FolderClosed className="size-5 shrink-0 text-amber-300/80" />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{folder.name}</span>

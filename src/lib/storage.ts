@@ -62,6 +62,19 @@ export async function headObject(bucket: StorageBucket, name: string) {
   }
 }
 
+/** The object's bytes as a web stream with its size, or null when it doesn't exist. */
+export async function getObjectStream(bucket: StorageBucket, name: string) {
+  try {
+    const r = await s3().send(new GetObjectCommand({ Bucket: bucketName(), Key: storageKey(bucket, name) }));
+    if (!r.Body) return null;
+    return { body: r.Body.transformToWebStream() as ReadableStream<Uint8Array>, size: Number(r.ContentLength ?? 0), contentType: r.ContentType ?? "" };
+  } catch (e) {
+    const status = (e as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
+    if (status === 404 || (e as { name?: string }).name === "NoSuchKey") return null;
+    throw e;
+  }
+}
+
 export async function copyObject(bucket: StorageBucket, from: string, to: string) {
   const b = bucketName();
   await s3().send(new CopyObjectCommand({ Bucket: b, CopySource: `${b}/${storageKey(bucket, from)}`, Key: storageKey(bucket, to) }));

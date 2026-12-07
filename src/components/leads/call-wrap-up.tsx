@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { CircleX, Loader2, PhoneCall, PhoneMissed, PhoneOff, Timer } from "lucide-react";
+import { LostReasonFields } from "@/components/leads/lost-reason-dialog";
 import { useProfile } from "@/components/providers/profile-provider";
 import { useStages } from "@/components/providers/stages-provider";
 import { Button } from "@/components/ui/button";
@@ -13,12 +14,17 @@ import { useLiveQuery } from "@/hooks/use-live-query";
 import { LEAD_TEMPERATURES, TEMPERATURE_LABELS, type LeadTemperature } from "@/lib/constants";
 import { leadKey, type LeadDetail } from "@/lib/lead-queries";
 import { CALL_OUTCOMES, type CallOutcome } from "@/lib/library";
+import { LOST_REASONS, type LostReason } from "@/lib/pipeline";
 import { fetchLead } from "@/lib/queries";
 import { formatDuration } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 /** What the call screen saves in one go. stageId / temperature: undefined = leave as it is. */
-export type WrapUp = { outcome: CallOutcome | null; note: string; stageId?: string; temperature?: LeadTemperature | null };
+export type WrapUp = {
+  outcome: CallOutcome | null; note: string; stageId?: string; temperature?: LeadTemperature | null;
+  /** Only when the picked status is a lost stage. */
+  lostReason?: LostReason | null; lostNote?: string;
+};
 export const EMPTY_WRAP_UP: WrapUp = { outcome: null, note: "" };
 
 const CLEAR = "__clear";
@@ -85,6 +91,8 @@ export function changesOf(w: WrapUp, lead: LeadDetail | null | undefined): WrapU
     note: w.note.trim(),
     stageId: w.stageId && w.stageId !== lead?.stage_id ? w.stageId : undefined,
     temperature: w.temperature !== undefined && w.temperature !== (lead?.temperature ?? null) ? w.temperature : undefined,
+    // The reason goes with a move to a lost stage only (the server re-checks the stage kind).
+    ...(w.stageId && w.stageId !== lead?.stage_id && w.lostReason ? { lostReason: w.lostReason, lostNote: w.lostNote?.trim() ?? "" } : {}),
   };
 }
 
@@ -112,6 +120,7 @@ export function CallWrapUpFields({ value, onChange, lead, talkSeconds, disabled,
   const { stages, byId } = useStages();
   const stageId = value.stageId ?? lead?.stage_id;
   const current = lead ? byId.get(lead.stage_id) : undefined;
+  const askLost = !!value.stageId && value.stageId !== lead?.stage_id && byId.get(value.stageId)?.kind === "lost";
   const temperature = value.temperature === undefined ? (lead?.temperature ?? null) : value.temperature;
   return (
     <fieldset disabled={disabled} className="space-y-3">
@@ -157,6 +166,16 @@ export function CallWrapUpFields({ value, onChange, lead, talkSeconds, disabled,
           />
         </Field>
       </div>
+      {askLost ? (
+        <div className="rounded-md border border-red-400/20 bg-red-400/5 p-3">
+          <LostReasonFields
+            idPrefix="wrap-lost"
+            reason={value.lostReason ?? null}
+            note={value.lostNote ?? ""}
+            onChange={(v) => onChange({ ...value, lostReason: v.reason, lostNote: v.note })}
+          />
+        </div>
+      ) : null}
       {compact ? (
         <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <Timer className="size-3.5" aria-hidden /> Talk time
@@ -179,6 +198,7 @@ export function WrapUpConfirm({ open, onOpenChange, changes, lead, talkSeconds, 
     ["Call", [changes.outcome ? CALL_OUTCOMES[changes.outcome] : "", talkSeconds === null ? "" : formatDuration(talkSeconds)].filter(Boolean).join(" · ")],
     ...(changes.note ? [["Note", changes.note] as [string, string]] : []),
     ...(changes.stageId ? [["Status", `${byId.get(lead?.stage_id ?? "")?.name ?? "—"} → ${byId.get(changes.stageId)?.name ?? "—"}`] as [string, string]] : []),
+    ...(changes.lostReason ? [["Lost reason", [LOST_REASONS[changes.lostReason], changes.lostNote].filter(Boolean).join(" — ")] as [string, string]] : []),
     ...(changes.temperature !== undefined ? [["Temperature", `${temp(lead?.temperature)} → ${temp(changes.temperature)}`] as [string, string]] : []),
   ];
   return (

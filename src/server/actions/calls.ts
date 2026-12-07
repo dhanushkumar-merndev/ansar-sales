@@ -4,6 +4,8 @@ import { z } from "zod";
 import { LEAD_TEMPERATURES } from "@/lib/constants";
 import { dbError } from "@/lib/errors";
 import { CALL_OUTCOMES, type CallOutcome } from "@/lib/library";
+import { LOST_REASON_KEYS } from "@/lib/pipeline";
+import { isLostStage } from "@/server/lead-stage";
 import { runAction } from "@/server/action-utils";
 
 const LEAD_ROLES = ["admin", "sales"] as const satisfies ("admin" | "sales")[];
@@ -41,8 +43,13 @@ export async function finishCall(input: unknown) {
     note: z.string().trim().max(1000, "At most 1000 characters").optional(),
     stageId: z.uuid().optional(),
     temperature: z.enum(LEAD_TEMPERATURES).nullable().optional(),
+    lostReason: z.enum(LOST_REASON_KEYS).optional(),
+    lostNote: z.string().trim().max(500, "At most 500 characters").optional(),
   });
   return runAction([...LEAD_ROLES], schema, input, async (d, { supabase }) => {
+    // Moving to a lost stage needs a reason, checked before anything is saved.
+    const lost = d.stageId ? await isLostStage(supabase, d.stageId) : false;
+    if (lost && !d.lostReason) return { ok: false, error: "Pick why the lead was lost.", code: "lost_reason_required" };
     const { error } = await supabase.rpc("finish_call", {
       p_activity_id: d.activityId,
       p_outcome: d.outcome,
@@ -52,6 +59,14 @@ export async function finishCall(input: unknown) {
       p_temperature: d.temperature ?? null,
     });
     if (error) return dbError(error);
+    if (lost && d.stageId && d.lostReason) {
+      // The call is saved; the reason follows (the stage is already lost, so only the reason changes).
+      const { data: call } = await supabase.from("lead_activities").select("lead_id").eq("id", d.activityId).maybeSingle();
+      if (call) {
+        const r = await supabase.rpc("set_lead_lost", { p_lead_id: call.lead_id, p_stage_id: d.stageId, p_reason: d.lostReason, p_note: d.lostNote || null });
+        if (r.error) return { ok: false, error: "The call was saved, but the lost reason wasn't. Set it again from the status." };
+      }
+    }
     return { ok: true, data: undefined };
   });
 }

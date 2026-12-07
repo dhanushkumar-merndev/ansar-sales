@@ -1519,6 +1519,171 @@ export type Database = {
           },
         ]
       }
+      drive_connections: {
+        Row: {
+          changes_token: string | null
+          company_id: string
+          connected_at: string
+          connected_by: string
+          google_email: string
+          last_error: string | null
+          last_sync_at: string | null
+          private_folder_id: string | null
+          refresh_token_id: string | null
+          root_folder_id: string
+          status: string
+          sync_lease_until: string | null
+          updated_at: string
+        }
+        Insert: {
+          changes_token?: string | null
+          company_id: string
+          connected_at?: string
+          connected_by: string
+          google_email: string
+          last_error?: string | null
+          last_sync_at?: string | null
+          private_folder_id?: string | null
+          refresh_token_id?: string | null
+          root_folder_id: string
+          status?: string
+          sync_lease_until?: string | null
+          updated_at?: string
+        }
+        Update: {
+          changes_token?: string | null
+          company_id?: string
+          connected_at?: string
+          connected_by?: string
+          google_email?: string
+          last_error?: string | null
+          last_sync_at?: string | null
+          private_folder_id?: string | null
+          refresh_token_id?: string | null
+          root_folder_id?: string
+          status?: string
+          sync_lease_until?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      drive_items: {
+        Row: {
+          company_id: string
+          created_at: string
+          drive_id: string
+          folder_id: string | null
+          kind: string
+          name: string | null
+          parent_id: string | null
+          project_id: string
+          storage_path: string | null
+          updated_at: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          drive_id: string
+          folder_id?: string | null
+          kind: string
+          name?: string | null
+          parent_id?: string | null
+          project_id: string
+          storage_path?: string | null
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          drive_id?: string
+          folder_id?: string | null
+          kind?: string
+          name?: string | null
+          parent_id?: string | null
+          project_id?: string
+          storage_path?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      drive_period_folders: {
+        Row: { company_id: string; created_at: string; drive_id: string; month: number | null; private: boolean; year: number }
+        Insert: { company_id: string; created_at?: string; drive_id: string; month?: number | null; private?: boolean; year: number }
+        Update: { company_id?: string; created_at?: string; drive_id?: string; month?: number | null; private?: boolean; year?: number }
+        Relationships: []
+      }
+      drive_shares: {
+        Row: {
+          company_id: string
+          created_at: string
+          created_by: string | null
+          drive_id: string
+          email: string
+          id: string
+          permission_id: string
+          project_id: string | null
+          role: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          drive_id: string
+          email: string
+          id?: string
+          permission_id: string
+          project_id?: string | null
+          role: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          drive_id?: string
+          email?: string
+          id?: string
+          permission_id?: string
+          project_id?: string | null
+          role?: string
+        }
+        Relationships: []
+      }
+      drive_uploads: {
+        Row: {
+          company_id: string
+          created_at: string
+          created_by: string | null
+          folder_id: string
+          mime_type: string
+          project_id: string
+          size_bytes: number
+          storage_path: string
+          token: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          folder_id: string
+          mime_type: string
+          project_id: string
+          size_bytes: number
+          storage_path: string
+          token?: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          folder_id?: string
+          mime_type?: string
+          project_id?: string
+          size_bytes?: number
+          storage_path?: string
+          token?: string
+        }
+        Relationships: []
+      }
       lead_note_orders: {
         Row: {
           activity_ids: string[]
@@ -4646,6 +4811,71 @@ export type Database = {
           p_external_id?: string
         }
         Returns: string
+      }
+      list_pipeline: {
+        Args: {
+          p_step?: string | null
+          p_lost_reason?: string | null
+          p_project_step?: string | null
+          p_search?: string | null
+          p_owner_id?: string | null
+          p_limit?: number
+          p_offset?: number
+        }
+        Returns: Json
+      }
+      pipeline_summary: {
+        Args: {
+          p_owner_id?: string | null
+          p_from?: string | null
+          p_to?: string | null
+        }
+        Returns: Json
+      }
+      set_lead_lost: {
+        Args: {
+          p_lead_id: string
+          p_stage_id: string
+          p_reason: string
+          p_note?: string | null
+        }
+        Returns: undefined
+      }
+      drive_apply_file_change: {
+        Args: { p_path: string; p_name: string | null; p_folder_id: string | null; p_trashed: boolean }
+        Returns: undefined
+      }
+      drive_claim_sync: {
+        Args: { p_company_id: string; p_seconds?: number }
+        Returns: boolean
+      }
+      drive_create_folder: {
+        Args: { p_project_id: string; p_parent_id: string | null; p_name: string; p_actor: string }
+        Returns: string
+      }
+      drive_forget_connection: {
+        Args: { p_company_id: string }
+        Returns: undefined
+      }
+      drive_import_file: {
+        Args: { p_folder_id: string; p_path: string; p_name: string; p_actor: string }
+        Returns: Json
+      }
+      drive_refresh_token: {
+        Args: { p_company_id: string }
+        Returns: string | null
+      }
+      drive_save_connection: {
+        Args: { p_company_id: string; p_email: string; p_refresh_token: string; p_root_folder_id: string; p_changes_token: string | null; p_actor: string }
+        Returns: undefined
+      }
+      drive_status: {
+        Args: never
+        Returns: Json
+      }
+      drive_unmapped_versions: {
+        Args: { p_company_id: string; p_limit?: number }
+        Returns: Json
       }
       handoff_lead: {
         Args: {

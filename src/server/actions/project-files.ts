@@ -1,13 +1,21 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
+import { headers } from "next/headers";
 import { z } from "zod";
 import type { AppRole } from "@/lib/constants";
 import { dbError } from "@/lib/errors";
 import { confirmUpload, deleteObjects, forgetObjects, isPendingUpload, presignGet, presignUploadRequest, recordPending } from "@/lib/storage";
 import { PROJECT_FILE_MAX_BYTES, PROJECT_FILE_RE, PROJECT_FILE_TYPES } from "@/lib/storage-paths";
 import { STAGE_COLORS } from "@/lib/stages";
+import { publicEnv } from "@/lib/env";
 import { runAction } from "@/server/action-utils";
+import {
+  activeConnection, confirmDriveUpload, discardDriveUpload, driveFileFor, mirrorFileToDrive, signedFileLink,
+  startDriveUpload, trashDrivePaths,
+} from "@/server/drive";
+import { trashFile } from "@/lib/google-drive";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 // RLS decides per folder: the team for design folders, admin/account for payment proofs.
 const ROLES: AppRole[] = ["admin", "architect_manager", "landscape_designer", "execution", "account"];
@@ -25,6 +33,53 @@ const signSchema = z.object({
 const REQ_RE = /^req:([0-9a-f-]{36}):(\d{1,13}):([a-z0-9]{2,5})$/;
 
 type Signed = { url: string; key?: string; headers?: Record<string, string> };
+
+const startSchema = z.object({
+  folderId: z.uuid(),
+  size: z.number().int().positive().max(PROJECT_FILE_MAX_BYTES),
+  ext: z.string().regex(/^[a-z0-9]{2,5}$/),
+  name: z.string().trim().min(1).max(200),
+  fileId: z.uuid().optional(),
+});
+
+type UploadStart = { backend: "tigris" } | { backend: "drive"; sessionUrl: string; path: string; token: string };
+
+/**
+ * Where an upload goes. With Google Drive connected (Settings → Google Drive) the browser sends the bytes
+ * straight to the admin's Drive through a resumable session opened here; otherwise to Tigris as before.
+ * Same checks either way: the folder is visible to the user (RLS), the type is allowed, the quota has room.
+ */
+export async function startProjectUpload(input: unknown) {
+  return runAction<typeof startSchema, UploadStart>(ROLES, startSchema, input, async (d, { supabase, profile }) => {
+    const conn = await activeConnection(profile.company.id);
+    if (!conn) return { ok: true, data: { backend: "tigris" } };
+    const contentType = PROJECT_FILE_TYPES[d.ext];
+    if (!contentType) return { ok: false, error: "This file type can't be uploaded. Use PDF, images, DWG/DXF, SketchUp, video, Office or ZIP.", code: "invalid_file_type" };
+    const { data: folder } = await supabase.from("project_folders").select("id, project_id").eq("id", d.folderId).is("archived_at", null).maybeSingle();
+    if (!folder) return dbError({ message: "folder_not_found" });
+    const { data: usage, error } = await supabase.rpc("project_storage_usage", { p_project_id: folder.project_id });
+    if (error) return dbError(error);
+    const u = usage as { used: number; quota: number };
+    if (Number(u.used) + d.size > Number(u.quota)) return dbError({ message: "storage_full" });
+    let versionNo = 1;
+    if (d.fileId) {
+      const { data: last } = await supabase.from("project_file_versions").select("version_no").eq("file_id", d.fileId)
+        .order("version_no", { ascending: false }).limit(1).maybeSingle();
+      versionNo = (last?.version_no ?? 0) + 1;
+    }
+    const origin = (await headers()).get("origin") || publicEnv.appUrl;
+    try {
+      const started = await startDriveUpload(conn, {
+        projectId: folder.project_id, folderId: folder.id, ext: d.ext, contentType, size: d.size, name: d.name, versionNo,
+        userId: profile.id, origin,
+      });
+      return { ok: true, data: { backend: "drive", ...started } };
+    } catch {
+      // Drive unreachable: Tigris still works, and "Copy to Drive" can move the file later.
+      return { ok: true, data: { backend: "tigris" } };
+    }
+  });
+}
 
 export async function signProjectUpload(input: unknown) {
   return runAction<typeof signSchema, Signed>(ROLES, signSchema, input, async (d, { supabase }) => {
@@ -69,20 +124,36 @@ const registerSchema = z.object({
   note: z.string().trim().max(1000).optional(),
   phaseId: z.uuid().optional(),
   paymentId: z.uuid().optional(),
+  /** Set when the bytes went to Google Drive (startProjectUpload said "drive"). */
+  drive: z.object({ fileId: z.string().regex(/^[A-Za-z0-9_-]{10,200}$/), token: z.uuid() }).optional(),
 });
 
-/** After the upload: confirm the object in Tigris (real size and type), then add the file or new version. */
+/**
+ * After the upload: confirm the object (Tigris: real size and type; Drive: the file carries this upload's
+ * token, sits in the right folder and has the right size), then add the file or new version.
+ */
 export async function registerProjectUpload(input: unknown) {
-  return runAction(ROLES, registerSchema, input, async (d, { supabase }) => {
+  return runAction(ROLES, registerSchema, input, async (d, { supabase, profile }) => {
     const ext = d.path.match(PROJECT_FILE_RE)![2];
-    const problem = await confirmUpload("projects", d.path, { mimes: [PROJECT_FILE_TYPES[ext]], maxBytes: PROJECT_FILE_MAX_BYTES });
-    if (problem) return dbError({ message: problem });
+    const conn = d.drive ? await activeConnection(profile.company.id) : null;
+    if (d.drive) {
+      if (!conn) return { ok: false, error: "Google Drive was disconnected during the upload. Please upload again." };
+      // RLS first: the user must still see the folder.
+      const { data: folder } = await supabase.from("project_folders").select("id").eq("id", d.folderId).is("archived_at", null).maybeSingle();
+      if (!folder) return dbError({ message: "folder_not_found" });
+      const problem = await confirmDriveUpload(conn, { token: d.drive.token, driveFileId: d.drive.fileId, path: d.path, folderId: d.folderId, userId: profile.id, name: d.name });
+      if (problem) return dbError({ message: problem });
+    } else {
+      const problem = await confirmUpload("projects", d.path, { mimes: [PROJECT_FILE_TYPES[ext]], maxBytes: PROJECT_FILE_MAX_BYTES });
+      if (problem) return dbError({ message: problem });
+    }
     const { data, error } = await supabase.rpc("register_project_file", {
       p_folder_id: d.folderId, p_path: d.path, p_name: d.name, p_file_id: d.fileId, p_note: d.note, p_phase_id: d.phaseId, p_payment_id: d.paymentId,
     });
     if (error) {
-      // Over quota or not allowed after all: don't keep the bytes.
-      if (/storage_full|folder_not_found|invalid_file/.test(error.message)) {
+      // Over quota or not allowed after all: don't keep the bytes (a Drive copy goes to the Drive trash).
+      if (d.drive && conn) await discardDriveUpload(conn, d.drive.fileId, d.path);
+      else if (/storage_full|folder_not_found|invalid_file/.test(error.message)) {
         await deleteObjects("projects", [d.path]);
         await forgetObjects("projects", [d.path]);
       }
@@ -97,6 +168,8 @@ export async function signProjectFileUrl(input: unknown) {
   return runAction(ROLES, z.object({ versionId: z.uuid(), download: z.boolean().default(false) }), input, async (d, { supabase }) => {
     const { data } = await supabase.from("project_file_versions").select("storage_path, original_name").eq("id", d.versionId).maybeSingle();
     if (!data) return dbError({ message: "not_found" });
+    // On Google Drive: a signed link to the app's streaming route (RLS allowed the read just now).
+    if (await driveFileFor(data.storage_path)) return { ok: true, data: { url: signedFileLink(d.versionId, d.download) } };
     const url = await presignGet("projects", data.storage_path, { expiresIn: 600, ...(d.download ? { downloadName: data.original_name } : {}) });
     return { ok: true, data: { url } };
   });
@@ -121,10 +194,11 @@ export async function archiveProjectFile(input: unknown) {
 }
 
 export async function renameProjectFile(input: unknown) {
-  return runAction(ROLES, z.object({ id: z.uuid(), name: z.string().trim().min(1).max(200) }), input, async (d, { supabase }) => {
+  return runAction(ROLES, z.object({ id: z.uuid(), name: z.string().trim().min(1).max(200) }), input, async (d, { supabase, profile }) => {
     const { data, error } = await supabase.from("project_files").update({ name: d.name }).eq("id", d.id).select("id").maybeSingle();
     if (error) return dbError(error);
     if (!data) return dbError({ message: "forbidden" });
+    await mirrorToDrive(profile.company.id, d.id);
     return { ok: true, data: undefined };
   });
 }
@@ -185,11 +259,12 @@ export async function createProjectFolder(input: unknown) {
 
 /** Move a file to another folder of the same project (whoever uploaded it, or a manager; RLS and the trigger check). */
 export async function moveProjectFile(input: unknown) {
-  return runAction(ROLES, z.object({ id: z.uuid(), folderId: z.uuid() }), input, async (d, { supabase }) => {
+  return runAction(ROLES, z.object({ id: z.uuid(), folderId: z.uuid() }), input, async (d, { supabase, profile }) => {
     const { data, error } = await supabase.from("project_files").update({ folder_id: d.folderId }).eq("id", d.id).is("archived_at", null).select("id").maybeSingle();
     if (error?.message.startsWith("invalid_move")) return { ok: false, error: "Files can't move between Payment proofs and the design folders." };
     if (error) return dbError(error);
     if (!data) return { ok: false, error: "Only whoever uploaded the file, the architect manager or an admin can move it." };
+    await mirrorToDrive(profile.company.id, d.id);
     return { ok: true, data: undefined };
   });
 }
@@ -247,11 +322,18 @@ export async function restoreProjectFolder(input: unknown) {
  * access; the Tigris objects go first, then the rows. Retrying after a partial failure is safe.
  */
 export async function deleteProjectFolder(input: unknown) {
-  return runAction(["admin", "architect_manager"], z.object({ id: z.uuid() }), input, async (d, { supabase }) => {
+  return runAction(["admin", "architect_manager"], z.object({ id: z.uuid() }), input, async (d, { supabase, profile }) => {
     const { data: paths, error } = await supabase.rpc("purge_project_folder_paths", { p_folder_id: d.id });
     if (error) return dbError(error);
-    const names = (paths ?? []) as string[];
+    let names = (paths ?? []) as string[];
     try {
+      // Files on Google Drive go to the Drive trash (recoverable there for 30 days), with the folder.
+      const conn = await activeConnection(profile.company.id);
+      if (conn) {
+        names = await trashDrivePaths(conn.company_id, names);
+        const { data: folderItem } = await createAdminClient().from("drive_items").select("drive_id").eq("kind", "folder").eq("folder_id", d.id).maybeSingle();
+        if (folderItem) await trashFile(conn.company_id, folderItem.drive_id);
+      }
       for (let i = 0; i < names.length; i += 1000) {
         const batch = names.slice(i, i + 1000);
         if ((await deleteObjects("projects", batch)).length) throw new Error("delete failed");
@@ -265,3 +347,14 @@ export async function deleteProjectFolder(input: unknown) {
     return { ok: true, data: data as { folders: number; files: number } };
   });
 }
+
+/** Best effort after a CRM rename/move: the Drive copy follows (the sync never undoes it). */
+async function mirrorToDrive(companyId: string, fileId: string) {
+  try {
+    const conn = await activeConnection(companyId);
+    if (conn) await mirrorFileToDrive(conn, fileId);
+  } catch {
+    // Drive unreachable: the CRM change stands; the Drive name stays as it was.
+  }
+}
+

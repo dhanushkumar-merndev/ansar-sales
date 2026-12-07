@@ -23,6 +23,7 @@ import { TemperatureBadge, TemperatureSelect } from "@/components/leads/temperat
 import { Timeline } from "@/components/leads/timeline";
 import { useProfile } from "@/components/providers/profile-provider";
 import { useStages } from "@/components/providers/stages-provider";
+import { useStageChange } from "@/components/leads/stage-select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,7 +43,7 @@ import type { NicheOption } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { setCallDuration } from "@/server/actions/calls";
 import { cancelFollowUp } from "@/server/actions/follow-ups";
-import { addNote, assignLead, correctNote, setLeadArchived, setLeadStage } from "@/server/actions/leads";
+import { addNote, assignLead, correctNote, setLeadArchived } from "@/server/actions/leads";
 import { toggleLeadPin, toggleLeadStar } from "@/server/actions/stars";
 
 const TIMELINE_MAX = 500;
@@ -364,34 +365,29 @@ export function LeadDetailView({ leadId, initialNiches, initial }: { leadId: str
 
 function StatusSelect({ leadId, stageId, onChanged }: { leadId: string; stageId: string; onChanged: () => void }) {
   const { stages, byId } = useStages();
-  const [optimistic, setOptimistic] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const { optimistic, pending, pick, dialog } = useStageChange(leadId, onChanged);
   const current = byId.get(stageId);
   return (
-    <Select
-      value={optimistic ?? stageId}
-      disabled={pending || stages.length === 0}
-      onValueChange={(next) => {
-        setOptimistic(next);
-        start(async () => {
-          const r = await setLeadStage({ id: leadId, stageId: next });
-          setOptimistic(null); // reconcile with the server value
-          if (!r.ok) toast.error(r.error);
-          else toast.success(`Stage: ${byId.get(next)?.name ?? "updated"}`);
-          onChanged();
-        });
-      }}
-    >
-      <SelectTrigger className="w-[180px]" aria-label="Change stage">
-        {pending ? <Loader2 className="size-4 animate-spin" /> : null}
-        <SelectValue placeholder={current?.name ?? "Stage"} />
-      </SelectTrigger>
-      <SelectContent>
-        {/* An archived current stage stays visible so the select shows it. */}
-        {current?.archived_at ? <SelectItem value={current.id} disabled>{current.name}</SelectItem> : null}
-        {stages.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
-      </SelectContent>
-    </Select>
+    <>
+      <Select
+        value={optimistic ?? stageId}
+        disabled={pending || stages.length === 0}
+        onValueChange={(next) => {
+          if (next !== stageId) pick(next);
+        }}
+      >
+        <SelectTrigger className="w-[180px]" aria-label="Change stage">
+          {pending ? <Loader2 className="size-4 animate-spin" /> : null}
+          <SelectValue placeholder={current?.name ?? "Stage"} />
+        </SelectTrigger>
+        <SelectContent>
+          {/* An archived current stage stays visible so the select shows it. */}
+          {current?.archived_at ? <SelectItem value={current.id} disabled>{current.name}</SelectItem> : null}
+          {stages.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+        </SelectContent>
+      </Select>
+      {dialog}
+    </>
   );
 }
 

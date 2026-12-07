@@ -6,9 +6,11 @@ import { LEAD_TEMPERATURES } from "@/lib/constants";
 import { dbError } from "@/lib/errors";
 import { LEAD_SORTS, leadListArgs } from "@/lib/list-queries";
 import { nichesTag } from "@/lib/niches-cache";
+import { LOST_REASON_KEYS } from "@/lib/pipeline";
 import { STAGE_COLORS } from "@/lib/stages";
 import type { createClient } from "@/lib/supabase/server";
 import { runAction } from "@/server/action-utils";
+import { isLostStage } from "@/server/lead-stage";
 import { importLeadsSchema, leadCreateSchema, leadUpdateSchema, noteCorrectionSchema, noteSchema } from "@/lib/validation";
 
 const LEAD_ROLES = ["admin", "sales"] as const satisfies ("admin" | "sales")[];
@@ -99,9 +101,23 @@ export async function checkDuplicatePhone(input: unknown) {
   });
 }
 
-/** Moves a lead to another stage of its company's pipeline (the database checks the stage belongs to it). */
+const lostSchema = {
+  lostReason: z.enum(LOST_REASON_KEYS).optional(),
+  lostNote: z.string().trim().max(500, "At most 500 characters").optional(),
+};
+
+/**
+ * Moves a lead to another stage of its company's pipeline (the database checks the stage belongs to it).
+ * A lost stage needs a reason: the stage, reason and a timeline note are saved together.
+ */
 export async function setLeadStage(input: unknown) {
-  return runAction([...LEAD_ROLES], z.object({ id: z.uuid(), stageId: z.uuid() }), input, async (d, { supabase }) => {
+  return runAction([...LEAD_ROLES], z.object({ id: z.uuid(), stageId: z.uuid(), ...lostSchema }), input, async (d, { supabase }) => {
+    if (await isLostStage(supabase, d.stageId)) {
+      if (!d.lostReason) return { ok: false, error: "Pick why the lead was lost.", code: "lost_reason_required" };
+      const { error } = await supabase.rpc("set_lead_lost", { p_lead_id: d.id, p_stage_id: d.stageId, p_reason: d.lostReason, p_note: d.lostNote || null });
+      if (error) return dbError(error);
+      return { ok: true, data: undefined };
+    }
     const { data, error } = await supabase.from("leads").update({ stage_id: d.stageId }).eq("id", d.id).select("id").maybeSingle();
     if (error) return dbError(error);
     if (!data) return dbError({ message: "not_found" });

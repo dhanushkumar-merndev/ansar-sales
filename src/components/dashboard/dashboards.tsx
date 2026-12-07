@@ -11,6 +11,7 @@ import { ChartCard, Bars, Donut, GroupedBars, StatCard, TrendLine } from "@/comp
 import type { FinanceSummary } from "@/components/finance/finance-view";
 import { FollowUpList } from "@/components/follow-ups/follow-up-list";
 import { LeadFormDialog } from "@/components/leads/lead-form-dialog";
+import { PipelineCard } from "@/components/pipeline/pipeline-chart";
 import { useProfile } from "@/components/providers/profile-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -84,6 +85,7 @@ export function AdminDashboard({ initial }: { initial?: Initial<AdminData> }) {
             <StatCard label="Overdue follow-ups" value={c ? formatCount(c.overdue) : null} tone={c?.overdue ? "danger" : undefined} hint="Pending and past due" />
             <StatCard label="Won leads" value={c ? formatCount(c.won_leads) : null} tone="success" hint={`Win rate (won ÷ closed): ${winRate(c) ?? "…"}`} />
           </div>
+          <PipelineCard />
           <div className="grid gap-5 lg:grid-cols-2">
             <ChartCard title="New leads" description={`Leads created per day · ${rangeLabel(data?.range)}`}>
               {data ? <TrendLine points={data.trend.map((p) => ({ x: p.date, y: p.count }))} label="New leads" dateLabel={dayLabel} /> : <ListSkeleton rows={4} />}

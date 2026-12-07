@@ -97,6 +97,8 @@ pnpm dev        # http://localhost:3000 → sign in with the admin username/pass
    and **`crm-ads-rollup`** (daily: per-ad days older than 90 days become monthly totals). Setup for Lead Ads, the ad
    account, ads managers and client logins is in `docs/meta-lead-ads.md` (also in the app under the setup guide).
 
+   For **Google Drive** project files (optional, companies with the projects module), see "Google Drive" below.
+
    Check with `select jobname, schedule from cron.job;`.
 
 **Connect a user:** **Settings → Connect Telegram** opens the bot with a single-use token valid for 15 minutes. Press **Start**, and the settings page shows *Connected*.
@@ -330,3 +332,52 @@ The following have **not** been run against a live Supabase/Telegram/Vercel envi
 - Opening share links on a phone through WhatsApp
 - Cron invocation
 - Auth rate limits
+
+## Google Drive (project files)
+
+Admins of a company with the projects module can keep project files in their own Google Drive
+(Settings → Google Drive). Migration `…6500` adds the tables; nothing changes until an admin connects.
+
+- **Storage.** Same layout as the CRM's Projects folder view: "<Company> — CRM project files" / year /
+  "12 December" (month of the project's start date) / "CODE — Name" / the project's folders. A project moves
+  if its start date changes. New uploads go from the browser straight to Drive (resumable session opened by the
+  server; no Google token reaches the browser). If Drive can't be reached, the upload goes to Tigris as before.
+- **Reading.** Staff and the client portal open Drive files through `/api/project-files/<versionId>`: a link
+  signed after RLS allowed the read, valid 1 hour, streamed from Drive with Range support. These downloads count
+  as Vercel bandwidth.
+- **Sync (both ways), every 5 minutes.** CRM folders/projects are created/renamed in Drive. Files and folders added
+  inside the project folders in Drive appear in the CRM (Google Docs/Sheets and file types the CRM doesn't accept
+  are skipped); renames, moves, trash and restore in Drive are applied. Edits to a file's *content* inside Drive
+  are not tracked as new versions: upload a new version in the CRM.
+- **Old files.** Settings → Google Drive → "Copy N files to Drive" copies files still on Tigris. The Tigris copies
+  are **kept**; nothing is deleted from Tigris.
+- **Per company.** The connection belongs to the company the admin is in when connecting; other companies are unaffected.
+- **Private root.** Restricted folders (Payment proofs) go to a separate "<Company> — CRM private files (admins only)"
+  folder, never under the shared one, so sharing can't expose money.
+- **Sharing.** Settings → Google Drive → Share folders: Google emails, all projects (the whole CRM folder, new projects
+  included) or selected projects, "Can view" or "Can add & edit". Drive access is separate from CRM roles. Files a
+  collaborator adds are owned by them in Drive; the CRM imports them like any other.
+- **Deleting** a folder for good in the CRM moves its Drive files to the Drive trash (recoverable there for 30 days).
+- **Disconnect** forgets the token only. Files stay in Drive but can't be opened until the same Google account
+  reconnects; another account is refused while files live in the old one.
+
+Setup:
+
+1. Google Cloud console → a project → enable the **Google Drive API**.
+2. OAuth consent screen: External (or Internal for Google Workspace), add the scope
+   `https://www.googleapis.com/auth/drive`, then **Publish app** ("In production"). In "Testing" mode Google
+   expires the refresh token after 7 days. Until Google verifies the app (the full Drive scope is a restricted
+   scope), the admin sees an "unverified app" warning once while connecting; that is expected for internal use.
+3. Credentials → OAuth client ID → Web application. Authorized redirect URI:
+   `https://<your-app>/api/drive/callback` (must equal `NEXT_PUBLIC_APP_URL` + `/api/drive/callback`).
+4. Vercel env: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `DRIVE_SYNC_SECRET` (`openssl rand -hex 32`). Redeploy.
+5. SQL editor (`crm_app_url` is shared with the Ads sync):
+   ```sql
+   select vault.create_secret('<DRIVE_SYNC_SECRET>', 'crm_drive_sync_secret');
+   ```
+   Migration `…6500` schedules **`crm-drive-sync`** every 5 minutes; it calls the app only when a company has an
+   active connection.
+6. Settings → Google Drive → Connect, pick the account, allow Drive. Then "Copy N files to Drive" if wanted.
+
+Check: upload a file in a project, see it in Drive; add a PDF in a project folder in Drive, press "Sync now",
+see it in the CRM; open both from the CRM and from the client portal.
