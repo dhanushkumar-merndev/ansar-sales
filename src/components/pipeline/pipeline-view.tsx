@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { CalendarClock, ChartColumn, ChartPie, ChevronRight, FolderKanban, Search, StickyNote, UserRound, X } from "lucide-react";
+import { CalendarClock, ChartColumn, ChartPie, ChevronRight, Eye, FolderKanban, Search, StickyNote, UserRound, X } from "lucide-react";
 import { usePreloadCharts } from "@/components/charts/chart";
 import { DataPagination } from "@/components/common/data-pagination";
 import { EmptyState, ErrorState, FetchingIndicator, ListSkeleton } from "@/components/common/states";
@@ -109,7 +109,7 @@ export function PipelineView() {
   const steps = PIPELINE_STEPS.filter((s) => s !== "project" || withProjects);
   const filtered = !!(query.step || query.reason || query.projectStep || query.q || query.owner);
 
-  // Phones: the tapped lead opens in a bottom drawer. The last one is kept while it slides away,
+  // The lead whose details are open: a bottom drawer on phones (tap a row), a popup on tablets and laptops (View). The last one is kept while it closes,
   // and a live refresh of the list updates what the drawer shows.
   const [drawer, setDrawer] = useState<{ lead: PipelineItem; open: boolean } | null>(null);
   const [chartOpen, setChartOpen] = useState<"journey" | "lost" | null>(null);
@@ -261,7 +261,9 @@ export function PipelineView() {
         ) : (
           <>
             <ul className={cn("hidden divide-y divide-white/[0.06] rounded-xl border border-white/[0.08] bg-card/40 sm:block", list.isFetching && "opacity-80")} aria-busy={list.isFetching}>
-              {list.data.items.map((l) => <PipelineRow key={l.id} lead={l} showOwner={isAdmin} withProjects={withProjects} />)}
+              {list.data.items.map((l) => (
+                <PipelineRow key={l.id} lead={l} showOwner={isAdmin} withProjects={withProjects} onOpen={() => setDrawer({ lead: l, open: true })} />
+              ))}
             </ul>
             {/* Phones: a compact list like a phone's call log; tap a lead for everything, or call right away. */}
             <JourneyLegend withProjects={withProjects} />
@@ -376,11 +378,11 @@ function JourneyTrack({ step, withProjects, compact }: { step: PipelineStep; wit
   );
 }
 
-function PipelineRow({ lead: l, showOwner, withProjects }: { lead: PipelineItem; showOwner: boolean; withProjects: boolean }) {
+function PipelineRow({ lead: l, showOwner, withProjects, onOpen }: { lead: PipelineItem; showOwner: boolean; withProjects: boolean; onOpen: () => void }) {
   const profile = useProfile();
   const openProject = !!l.project && can.useProjects(profile.roles);
   return (
-    <li className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1.3fr)_auto_minmax(0,1.6fr)_auto] sm:items-center sm:gap-4">
+    <li className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1.3fr)_auto_minmax(0,1.6fr)_auto_auto] sm:items-center sm:gap-4">
       <div className="min-w-0">
         <Link href={`/leads/${l.id}`} className="block truncate font-medium hover:underline">{l.name}</Link>
         <p className="truncate text-xs text-muted-foreground">
@@ -413,6 +415,9 @@ function PipelineRow({ lead: l, showOwner, withProjects }: { lead: PipelineItem;
         ) : null}
       </div>
       <span className="text-xs text-muted-foreground sm:text-right" title={formatDateTime(l.updated_at)}>{formatRelative(l.updated_at)}</span>
+      <Button variant="outline" size="sm" onClick={onOpen} aria-label={`View ${l.name}`} title="Details and notes">
+        <Eye /> View
+      </Button>
     </li>
   );
 }
@@ -573,21 +578,32 @@ function CompactRow({ lead: l, showOwner, withProjects, onOpen }: { lead: Pipeli
 }
 
 /** Phones: everything about one lead in a bottom drawer, with Call / WhatsApp / Open. */
+/** Phones: everything about one lead in a bottom drawer; tablets and laptops: the same in a centred popup. */
 function LeadDrawer({ lead: l, open, onClose, showOwner, withProjects }: {
   lead: PipelineItem | null; open: boolean; onClose: () => void; showOwner: boolean; withProjects: boolean;
 }) {
   const profile = useProfile();
+  const isPhone = useIsPhone();
+  const body = l ? (
+    <DrawerBody lead={l} showOwner={showOwner} withProjects={withProjects} openProject={!!l.project && can.useProjects(profile.roles)} handle={isPhone} />
+  ) : null;
+  const onOpenChange = (o: boolean) => { if (!o) onClose(); };
+  if (isPhone) {
+    return (
+      <Sheet open={open && !!l} onOpenChange={onOpenChange}>
+        <SheetContent side="bottom" className="max-h-[88svh] gap-0 rounded-t-2xl border-white/[0.1] p-0">{body}</SheetContent>
+      </Sheet>
+    );
+  }
   return (
-    <Sheet open={open && !!l} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <SheetContent side="bottom" className="max-h-[88svh] gap-0 rounded-t-2xl border-white/[0.1] p-0">
-        {l ? <DrawerBody lead={l} showOwner={showOwner} withProjects={withProjects} openProject={!!l.project && can.useProjects(profile.roles)} /> : null}
-      </SheetContent>
-    </Sheet>
+    <Dialog open={open && !!l} onOpenChange={onOpenChange}>
+      <DialogContent className="flex max-h-[min(85svh,52rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">{body}</DialogContent>
+    </Dialog>
   );
 }
 
-function DrawerBody({ lead: l, showOwner, withProjects, openProject }: {
-  lead: PipelineItem; showOwner: boolean; withProjects: boolean; openProject: boolean;
+function DrawerBody({ lead: l, showOwner, withProjects, openProject, handle }: {
+  lead: PipelineItem; showOwner: boolean; withProjects: boolean; openProject: boolean; handle: boolean;
 }) {
   const overdue = isOverdue(l.next_follow_up);
   const rows: [string, React.ReactNode][] = [];
@@ -619,7 +635,7 @@ function DrawerBody({ lead: l, showOwner, withProjects, openProject }: {
 
   return (
     <>
-      <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-white/20" aria-hidden />
+      {handle ? <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-white/20" aria-hidden /> : null}
       <SheetHeader className="flex-row items-center gap-3 px-4 pt-3 pb-2 pr-12 text-left">
         <LeadAvatar lead={l} size="lg" />
         <div className="min-w-0">
