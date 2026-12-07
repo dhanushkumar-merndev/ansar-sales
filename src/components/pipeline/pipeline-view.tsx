@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { CalendarClock, ChartColumn, ChartPie, ChevronRight, FolderKanban, Search, UserRound, X } from "lucide-react";
+import { CalendarClock, ChartColumn, ChartPie, ChevronRight, FolderKanban, Search, StickyNote, UserRound, X } from "lucide-react";
 import { usePreloadCharts } from "@/components/charts/chart";
 import { DataPagination } from "@/components/common/data-pagination";
 import { EmptyState, ErrorState, FetchingIndicator, ListSkeleton } from "@/components/common/states";
 import { ChartCard, Donut } from "@/components/dashboard/widgets";
 import { CallButton, WhatsAppButton } from "@/components/leads/call-button";
+import { NoteBody, NoteMeta, useLeadNotes } from "@/components/leads/call-notes";
 import { StaffSelect } from "@/components/leads/staff-select";
 import { JourneyChart, journeyBars, type JourneyBar } from "@/components/pipeline/pipeline-chart";
 import { useProfile } from "@/components/providers/profile-provider";
@@ -657,6 +658,8 @@ function DrawerBody({ lead: l, showOwner, withProjects, openProject }: {
             </div>
           ))}
         </dl>
+
+        <DrawerNotes key={l.id} leadId={l.id} />
       </div>
 
       <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-white/[0.08] p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -676,6 +679,53 @@ function DrawerBody({ lead: l, showOwner, withProjects, openProject }: {
         ) : null}
       </div>
     </>
+  );
+}
+
+const NOTES_SHOWN = 5;
+
+/** The drawer's notes and call notes, newest first (the call screen's dragged order is ignored here). */
+function DrawerNotes({ leadId }: { leadId: string }) {
+  const notes = useLeadNotes(leadId);
+  const [all, setAll] = useState(false);
+  const sorted = useMemo(
+    () => [...(notes.data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id)),
+    [notes.data],
+  );
+  const shown = all ? sorted : sorted.slice(0, NOTES_SHOWN);
+  return (
+    <section aria-label="Notes" className="space-y-2">
+      <h3 className="flex items-center gap-1.5 text-sm font-medium">
+        <StickyNote className="size-4 text-muted-foreground" aria-hidden /> Notes
+        {notes.data ? <span className="text-xs font-normal text-muted-foreground tabular-nums">{formatCount(sorted.length)}{sorted.length >= 50 ? "+" : ""}</span> : null}
+        <span className="ml-auto text-[11px] font-normal text-muted-foreground">Newest first</span>
+      </h3>
+      {notes.error && !notes.data ? (
+        <ErrorState message={notes.error} onRetry={notes.refetch} />
+      ) : !notes.data ? (
+        <ListSkeleton rows={3} />
+      ) : sorted.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-white/[0.1] p-3 text-center text-xs text-muted-foreground">No notes yet.</p>
+      ) : (
+        <>
+          <ol className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.08]">
+            {shown.map((n) => (
+              <li key={n.id} className="space-y-1 px-3 py-2.5 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+                  <NoteMeta note={n} />
+                </div>
+                {n.body ? <NoteBody note={n} className="text-sm" /> : null}
+              </li>
+            ))}
+          </ol>
+          {sorted.length > NOTES_SHOWN ? (
+            <Button variant="ghost" size="sm" className="w-full" onClick={() => setAll((v) => !v)}>
+              {all ? "Show fewer" : `Show all ${formatCount(sorted.length)} notes`}
+            </Button>
+          ) : null}
+        </>
+      )}
+    </section>
   );
 }
 

@@ -106,7 +106,7 @@ export function CallNotes({ leadId, className, notes: given }: { leadId: string;
 }
 
 /** Who wrote it, what kind of entry, and when. */
-function NoteMeta({ note }: { note: LeadNote }) {
+export function NoteMeta({ note }: { note: LeadNote }) {
   const isCall = note.type === "call_logged";
   const outcome = isCall ? CALL_OUTCOMES[note.meta?.outcome as CallOutcome] : undefined;
   const Icon = isCall ? PhoneCall : StickyNote;
@@ -123,7 +123,7 @@ function NoteMeta({ note }: { note: LeadNote }) {
   );
 }
 
-function NoteBody({ note, className }: { note: LeadNote; className?: string }) {
+export function NoteBody({ note, className }: { note: LeadNote; className?: string }) {
   const answers = note.actor ? null : parseFormAnswers(note.body);
   if (!answers) return <p className={cn("break-words whitespace-pre-wrap", className)}>{note.body}</p>;
   return (
