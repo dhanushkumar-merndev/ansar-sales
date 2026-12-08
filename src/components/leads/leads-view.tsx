@@ -10,7 +10,7 @@ import { ClearFiltersButton } from "@/components/common/clear-filters-button";
 import { DataPagination } from "@/components/common/data-pagination";
 import { PageHeader } from "@/components/common/page-header";
 import { pastPresets, RangePicker } from "@/components/common/range-picker";
-import { PinButton, PinnedBadge, PinnedCount, ReadOnlyMarks, StarButton } from "@/components/common/star-pin-buttons";
+import { PinButton, PinnedBadge, PinnedCount, PipelineButton, ReadOnlyMarks, StarButton } from "@/components/common/star-pin-buttons";
 import { EmptyState, ErrorState, FetchingIndicator, ListSkeleton } from "@/components/common/states";
 import { FollowUpDialog } from "@/components/follow-ups/follow-up-dialogs";
 import { CallButton } from "@/components/leads/call-button";
@@ -50,7 +50,7 @@ import { cleanSearch } from "@/lib/search";
 import { formatDate, formatDateTime, formatRelative } from "@/lib/time";
 import type { LeadListItem, NicheOption } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { toggleLeadPin, toggleLeadStar } from "@/server/actions/stars";
+import { toggleLeadPin, toggleLeadPipeline, toggleLeadStar } from "@/server/actions/stars";
 
 
 /** The table's right-hand buttons; the column shows while any of them is on. */
@@ -60,6 +60,8 @@ export function LeadsView({ initialNiches, initial }: { initialNiches: NicheOpti
   const profile = useProfile();
   const { stages } = useStages();
   const isAdmin = profile.role === "admin";
+  // Projects module (Star Gardens): leads go on the Pipeline page only when added with the pipeline button.
+  const withPipeline = profile.features.includes("projects");
   const router = useRouter();
   const leadIntent = useLeadPrefetch();
   // Rows render once, as the table or as cards (never both): the list only renders in the browser.
@@ -146,12 +148,19 @@ export function LeadsView({ initialNiches, initial }: { initialNiches: NicheOpti
       {
         id: "star",
         header: () => <span className="sr-only">Star</span>,
-        cell: ({ row: { original: l } }) => viewingOther ? (
-          <ReadOnlyMarks starred={l.starred} pinned={!!l.pinned_at} who={otherName} />
-        ) : (
+        cell: ({ row: { original: l } }) => (
           <div className="flex items-center">
-            <StarButton id={l.id} starred={l.starred} action={toggleLeadStar} onChanged={refetch} />
-            <PinButton id={l.id} pinned={!!l.pinned_at} action={toggleLeadPin} onChanged={refetch} />
+            {viewingOther ? (
+              <ReadOnlyMarks starred={l.starred} pinned={!!l.pinned_at} who={otherName} />
+            ) : (
+              <>
+                <StarButton id={l.id} starred={l.starred} action={toggleLeadStar} onChanged={refetch} />
+                <PinButton id={l.id} pinned={!!l.pinned_at} action={toggleLeadPin} onChanged={refetch} />
+              </>
+            )}
+            {withPipeline && !l.archived_at ? (
+              <PipelineButton id={l.id} inPipeline={!!l.in_pipeline} action={toggleLeadPipeline} onChanged={refetch} />
+            ) : null}
           </div>
         ),
       },
@@ -231,7 +240,7 @@ export function LeadsView({ initialNiches, initial }: { initialNiches: NicheOpti
     );
     return cols;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAdmin, query.sort, query.dir, query.page, query.pageSize, queryKey, refetch, hiddenKey, viewingOther, otherName, sl.anchor, sl.range?.[0], sl.range?.[1], sl.openAt]);
+  }, [isAdmin, withPipeline, query.sort, query.dir, query.page, query.pageSize, queryKey, refetch, hiddenKey, viewingOther, otherName, sl.anchor, sl.range?.[0], sl.range?.[1], sl.openAt]);
 
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
@@ -479,6 +488,9 @@ export function LeadsView({ initialNiches, initial }: { initialNiches: NicheOpti
                       <StarButton id={l.id} starred={l.starred} action={toggleLeadStar} onChanged={refetch} />
                     </>
                   )}
+                  {withPipeline && !l.archived_at ? (
+                    <PipelineButton id={l.id} inPipeline={!!l.in_pipeline} action={toggleLeadPipeline} onChanged={refetch} />
+                  ) : null}
                 </div>
               </li>
             ))}

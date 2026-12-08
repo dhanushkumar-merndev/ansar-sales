@@ -26,6 +26,15 @@ export async function toggleLeadPin(input: unknown) {
   });
 }
 
+/** Projects module: put a lead on the Pipeline page or take it off (a team-wide mark, not per user). */
+export async function toggleLeadPipeline(input: unknown) {
+  return runAction(ROLES, toggleSchema, input, async (d, { supabase }) => {
+    const { error } = await supabase.rpc("set_lead_in_pipeline", { p_lead_id: d.id, p_on: d.on });
+    if (error) return dbError(error);
+    return { ok: true, data: { in_pipeline: d.on } };
+  });
+}
+
 export async function toggleFollowUpStar(input: unknown) {
   return runAction(ROLES, toggleSchema, input, async (d, { supabase }) => {
     const { data, error } = await supabase.rpc("set_follow_up_star", { p_follow_up_id: d.id, p_starred: d.on });

@@ -4832,6 +4832,10 @@ export type Database = {
         }
         Returns: Json
       }
+      set_lead_in_pipeline: {
+        Args: { p_lead_id: string; p_on: boolean }
+        Returns: Json
+      }
       set_lead_lost: {
         Args: {
           p_lead_id: string

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pin, Star } from "lucide-react";
+import { Pin, Route, Star } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -103,6 +103,20 @@ export function PinButton({ id, pinned, action, onChanged, className }: {
     <Button type="button" variant="ghost" size="icon-sm" className={className} onClick={toggle} aria-busy={pending}
       aria-pressed={shown} aria-label={label} title={label}>
       <Pin className={cn("size-4", shown ? "fill-foreground text-foreground" : "text-muted-foreground")} />
+    </Button>
+  );
+}
+
+/** Projects module: whether the lead is on the Pipeline page (shared by the whole team). */
+export function PipelineButton({ id, inPipeline, action, onChanged, className }: {
+  id: string; inPipeline: boolean; action: ToggleAction; onChanged?: () => void; className?: string;
+}) {
+  const { shown, pending, toggle } = useOptimisticToggle(inPipeline, id, action, onChanged);
+  const label = shown ? "On the pipeline (click to remove)" : "Add to pipeline";
+  return (
+    <Button type="button" variant="ghost" size="icon-sm" className={className} onClick={toggle} aria-busy={pending}
+      aria-pressed={shown} aria-label={label} title={label}>
+      <Route className={cn("size-4", shown ? "text-violet-400" : "text-muted-foreground")} strokeWidth={shown ? 2.5 : 2} />
     </Button>
   );
 }

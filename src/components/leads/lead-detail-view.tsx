@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { LeadAdsClientButton } from "@/components/ads/lead-ads-client-button";
 import { DueBadge, ReminderBadge, StatusBadge } from "@/components/common/badges";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
-import { PinButton, StarButton } from "@/components/common/star-pin-buttons";
+import { PinButton, PipelineButton, StarButton } from "@/components/common/star-pin-buttons";
 import { EmptyState, ErrorState, FetchingIndicator, ListSkeleton } from "@/components/common/states";
 import { CompleteFollowUpDialog, FollowUpDialog } from "@/components/follow-ups/follow-up-dialogs";
 import { CallButton, WhatsAppButton } from "@/components/leads/call-button";
@@ -44,7 +44,7 @@ import { cn } from "@/lib/utils";
 import { setCallDuration } from "@/server/actions/calls";
 import { cancelFollowUp } from "@/server/actions/follow-ups";
 import { addNote, assignLead, correctNote, setLeadArchived } from "@/server/actions/leads";
-import { toggleLeadPin, toggleLeadStar } from "@/server/actions/stars";
+import { toggleLeadPin, toggleLeadPipeline, toggleLeadStar } from "@/server/actions/stars";
 
 const TIMELINE_MAX = 500;
 /** Talk time can be corrected for a day after the call (set_call_duration enforces it too). */
@@ -151,6 +151,9 @@ export function LeadDetailView({ leadId, initialNiches, initial }: { leadId: str
               <>
                 <StarButton id={l.id} starred={!!l.stars[0]?.starred} action={toggleLeadStar} onChanged={lead.refetch} />
                 <PinButton id={l.id} pinned={!!l.stars[0]?.pinned_at} action={toggleLeadPin} onChanged={lead.refetch} />
+                {profile.features.includes("projects") ? (
+                  <PipelineButton id={l.id} inPipeline={!!l.pipeline_added_at} action={toggleLeadPipeline} onChanged={lead.refetch} />
+                ) : null}
               </>
             ) : null}
           </div>

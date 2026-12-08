@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { CalendarClock, ChartColumn, ChartPie, ChevronRight, Eye, FolderKanban, Search, StickyNote, UserRound, X } from "lucide-react";
+import { CalendarClock, ChartColumn, ChartPie, ChevronRight, Eye, FolderKanban, Route, Search, StickyNote, UserRound, X } from "lucide-react";
+import { toast } from "sonner";
 import { usePreloadCharts } from "@/components/charts/chart";
 import { DataPagination } from "@/components/common/data-pagination";
 import { EmptyState, ErrorState, FetchingIndicator, ListSkeleton } from "@/components/common/states";
@@ -30,6 +31,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { formatDateTime, formatRelative } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { toggleLeadPipeline } from "@/server/actions/stars";
 
 const LOST_COLORS = ["#f87171", "#fb923c", "#fbbf24", "#f472b6", "#a78bfa", "#94a3b8", "#64748b"];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -125,6 +127,7 @@ export function PipelineView() {
           <h1 className="text-xl font-semibold tracking-tight md:text-2xl">Pipeline</h1>
           <p className="mt-1 hidden text-sm text-muted-foreground sm:block">
             Where every lead is: New → Contacted → Follow-up → Qualified{withProjects ? " → Project" : ""}, or Lost with the reason.
+            {withProjects ? " Only leads added with the pipeline button on the Leads page (and leads with a project) are here." : ""}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -257,7 +260,14 @@ export function PipelineView() {
         </div>
 
         {list.error && !list.data ? <ErrorState message={list.error} onRetry={list.refetch} /> : !list.data ? <ListSkeleton rows={8} /> : list.data.items.length === 0 ? (
-          <EmptyState title={filtered ? "No leads match" : "No leads yet"} description={filtered ? "Try another step or clear the filters." : "New leads show up here as they come in."} />
+          <EmptyState
+            title={filtered ? "No leads match" : withProjects ? "No leads on the pipeline yet" : "No leads yet"}
+            description={filtered
+              ? "Try another step or clear the filters."
+              : withProjects
+                ? "Tap the pipeline button next to a lead's star on the Leads page to add it here."
+                : "New leads show up here as they come in."}
+          />
         ) : (
           <>
             <ul className={cn("hidden divide-y divide-white/[0.06] rounded-xl border border-white/[0.08] bg-card/40 sm:block", list.isFetching && "opacity-80")} aria-busy={list.isFetching}>
@@ -291,6 +301,7 @@ export function PipelineView() {
         onClose={() => setDrawer((d) => (d ? { ...d, open: false } : d))}
         showOwner={isAdmin}
         withProjects={withProjects}
+        onRemoved={() => { setDrawer((d) => (d ? { ...d, open: false } : d)); list.refetch(); summary.refetch(); }}
       />
     </>
   );
@@ -579,13 +590,13 @@ function CompactRow({ lead: l, showOwner, withProjects, onOpen }: { lead: Pipeli
 
 /** Phones: everything about one lead in a bottom drawer, with Call / WhatsApp / Open. */
 /** Phones: everything about one lead in a bottom drawer; tablets and laptops: the same in a centred popup. */
-function LeadDrawer({ lead: l, open, onClose, showOwner, withProjects }: {
-  lead: PipelineItem | null; open: boolean; onClose: () => void; showOwner: boolean; withProjects: boolean;
+function LeadDrawer({ lead: l, open, onClose, showOwner, withProjects, onRemoved }: {
+  lead: PipelineItem | null; open: boolean; onClose: () => void; showOwner: boolean; withProjects: boolean; onRemoved: () => void;
 }) {
   const profile = useProfile();
   const isPhone = useIsPhone();
   const body = l ? (
-    <DrawerBody lead={l} showOwner={showOwner} withProjects={withProjects} openProject={!!l.project && can.useProjects(profile.roles)} handle={isPhone} />
+    <DrawerBody lead={l} showOwner={showOwner} withProjects={withProjects} openProject={!!l.project && can.useProjects(profile.roles)} handle={isPhone} onRemoved={onRemoved} />
   ) : null;
   const onOpenChange = (o: boolean) => { if (!o) onClose(); };
   if (isPhone) {
@@ -602,9 +613,20 @@ function LeadDrawer({ lead: l, open, onClose, showOwner, withProjects }: {
   );
 }
 
-function DrawerBody({ lead: l, showOwner, withProjects, openProject, handle }: {
-  lead: PipelineItem; showOwner: boolean; withProjects: boolean; openProject: boolean; handle: boolean;
+function DrawerBody({ lead: l, showOwner, withProjects, openProject, handle, onRemoved }: {
+  lead: PipelineItem; showOwner: boolean; withProjects: boolean; openProject: boolean; handle: boolean; onRemoved: () => void;
 }) {
+  const [removing, setRemoving] = useState(false);
+  // Projects module: a lead is here because someone added it; a lead with a project stays regardless.
+  const removable = withProjects && !l.project;
+  const remove = async () => {
+    setRemoving(true);
+    const r = await toggleLeadPipeline({ id: l.id, on: false });
+    setRemoving(false);
+    if (!r.ok) { toast.error(r.error); return; }
+    toast.success(`${l.name} taken off the pipeline`);
+    onRemoved();
+  };
   const overdue = isOverdue(l.next_follow_up);
   const rows: [string, React.ReactNode][] = [];
   if (l.stage) {
@@ -691,6 +713,11 @@ function DrawerBody({ lead: l, showOwner, withProjects, openProject, handle }: {
         {openProject && p ? (
           <Button asChild variant="outline">
             <Link href={`/projects/${p.id}`}><FolderKanban /> Project</Link>
+          </Button>
+        ) : null}
+        {removable ? (
+          <Button variant="ghost" className="col-span-2 text-muted-foreground" onClick={remove} disabled={removing}>
+            <Route /> {removing ? "Removing…" : "Remove from pipeline"}
           </Button>
         ) : null}
       </div>

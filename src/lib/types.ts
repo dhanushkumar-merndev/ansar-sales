@@ -23,6 +23,8 @@ export type LeadListItem = {
   archived_at: string | null;
   starred: boolean;
   pinned_at: string | null;
+  /** Projects module: added to the Pipeline page (leads are not on it by default there). */
+  in_pipeline?: boolean;
   version: number;
 };
 

@@ -25,6 +25,8 @@ export type LeadDetail = {
   stars: { starred: boolean; pinned_at: string | null }[];
   /** Projects module: handed to admins, and the project made from it (when visible to this user). */
   handoff_at: string | null; handoff_note: string | null;
+  /** Projects module: when it was put on the Pipeline page (null = not on it). */
+  pipeline_added_at: string | null;
   projects: { id: string; code: string }[] | { id: string; code: string } | null;
 };
 
@@ -35,7 +37,7 @@ export async function readLead(client: Client, id: string, signal?: AbortSignal)
       "id, name, company_name, phone, phone_normalized, email, status, stage_id, temperature, source, source_meta, version, created_at, updated_at, archived_at, owner_id, " +
         "niche:niches!leads_niche_id_fkey(id, name), owner:profiles!leads_owner_id_fkey(id, display_name), creator:profiles!leads_created_by_fkey(display_name), " +
         "lead_source:lead_sources!leads_source_id_fkey(id, name), " +
-        "stars:lead_stars(starred, pinned_at), handoff_at, handoff_note, projects(id, code)", // RLS: only the user's own star; projects they may see
+        "stars:lead_stars(starred, pinned_at), handoff_at, handoff_note, pipeline_added_at, projects(id, code)", // RLS: only the user's own star; projects they may see
     )
     .eq("id", id);
   if (signal) q = q.abortSignal(signal);
