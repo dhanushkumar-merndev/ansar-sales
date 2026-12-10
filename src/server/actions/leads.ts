@@ -4,7 +4,7 @@ import { updateTag } from "next/cache";
 import { z } from "zod";
 import { LEAD_TEMPERATURES } from "@/lib/constants";
 import { dbError } from "@/lib/errors";
-import { LEAD_SORTS, leadListArgs } from "@/lib/list-queries";
+import { LEAD_SORTS, LEAD_VIEWS, leadListArgs } from "@/lib/list-queries";
 import { nichesTag } from "@/lib/niches-cache";
 import { LOST_REASON_KEYS } from "@/lib/pipeline";
 import { STAGE_COLORS } from "@/lib/stages";
@@ -178,6 +178,7 @@ const leadQuerySchema = z.object({
   archived: z.boolean(),
   starred: z.boolean(),
   by: z.uuid().nullable(),
+  view: z.enum(LEAD_VIEWS).nullable(),
   sort: z.enum(LEAD_SORTS),
   dir: z.enum(["asc", "desc"]),
   page: z.int().positive(),

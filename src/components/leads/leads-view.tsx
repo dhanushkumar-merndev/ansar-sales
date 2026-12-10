@@ -56,7 +56,20 @@ import { toggleLeadPin, toggleLeadPipeline, toggleLeadStar } from "@/server/acti
 /** The table's right-hand buttons; the column shows while any of them is on. */
 const ACTION_BUTTONS = ["call", "follow_up", "actions"] as const;
 
-export function LeadsView({ initialNiches, initial }: { initialNiches: NicheOption[]; initial?: Initial<StarredPageResult<LeadListItem>> }) {
+const OUTCOME_TEXT = {
+  won: { title: "Won leads", empty: "No won leads yet", emptyHint: "Leads moved to a won stage show here." },
+  lost: { title: "Lost leads", empty: "No lost leads", emptyHint: "Leads moved to a lost stage show here." },
+} as const;
+
+/**
+ * The lead list. `outcome` makes it the Won / Lost page (projects companies); otherwise it is the Leads page,
+ * whose default tab for projects companies is Stage: open leads not yet on the Pipeline page.
+ */
+export function LeadsView({ initialNiches, initial, outcome }: {
+  initialNiches: NicheOption[];
+  initial?: Initial<StarredPageResult<LeadListItem>>;
+  outcome?: "won" | "lost";
+}) {
   const profile = useProfile();
   const { stages } = useStages();
   const isAdmin = profile.role === "admin";
@@ -75,10 +88,16 @@ export function LeadsView({ initialNiches, initial }: { initialNiches: NicheOpti
   const hiddenKey = [...hidden].sort().join(",");
 
   // Parse and sanitize URL state (the database validates again).
-  const query: LeadQuery = useMemo(() => parseLeadQuery(params, isAdmin), [params, isAdmin]);
+  // Same options as initialLeads on the server, so both build the same query key.
+  const query: LeadQuery = useMemo(() => parseLeadQuery(params, isAdmin, { withViews: withPipeline, outcome }), [params, isAdmin, withPipeline, outcome]);
   // Remember this list's address so the lead page's "← Leads" comes back here (tab, filters, page).
   const listUrl = params.toString();
-  useEffect(() => rememberLeadsList(listUrl ? `/leads?${listUrl}` : "/leads"), [listUrl]);
+  const listPath = outcome ? `/leads/${outcome}` : "/leads";
+  useEffect(() => rememberLeadsList(listUrl ? `${listPath}?${listUrl}` : listPath), [listUrl, listPath]);
+  // The stage filter offers only the stages this list can show (Stage tab: open ones; Won / Lost pages: those).
+  const stageKind = query.view === "stage" ? "open" : query.view;
+  const stageOptions = stageKind ? stages.filter((s) => s.kind === stageKind) : stages;
+  const tabValue = query.starred ? "starred" : query.view === "stage" ? "stage" : "all";
 
   // Admin, Starred tab: another user's stars and pins, shown read-only.
   const viewingOther = !!query.by && query.by !== profile.id;
@@ -274,7 +293,7 @@ export function LeadsView({ initialNiches, initial }: { initialNiches: NicheOpti
         <SelectTrigger className="w-full lg:w-[160px]" aria-label="Stage"><SelectValue placeholder="All stages" /></SelectTrigger>
         <SelectContent>
           <SelectItem value="__all">All stages</SelectItem>
-          {stages.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+          {stageOptions.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
         </SelectContent>
       </Select>
       <Select value={query.temperature ?? "__all"} onValueChange={(v) => set({ temp: v === "__all" ? null : v })}>
@@ -324,7 +343,7 @@ export function LeadsView({ initialNiches, initial }: { initialNiches: NicheOpti
   return (
     <>
       <PageHeader
-        title="Leads"
+        title={outcome ? OUTCOME_TEXT[outcome].title : "Leads"}
         description={isAdmin ? "All leads across the team." : "Leads assigned to you."}
         actions={
           <>
@@ -349,12 +368,23 @@ export function LeadsView({ initialNiches, initial }: { initialNiches: NicheOpti
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Tabs value={query.starred ? "starred" : "all"} onValueChange={(v) => set({ tab: v === "starred" ? "starred" : null, by: null })} className="shrink-0">
-          <TabsList>
-            <TabsTrigger value="all">All leads</TabsTrigger>
-            <TabsTrigger value="starred">Starred</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        {outcome ? null : withPipeline ? (
+          // Projects companies: Stage (default, no won / lost / Pipeline leads), All leads, Starred.
+          <Tabs value={tabValue} onValueChange={(v) => set({ tab: v === "stage" ? null : v, by: null, stage: null })} className="shrink-0">
+            <TabsList>
+              <TabsTrigger value="stage">Stage</TabsTrigger>
+              <TabsTrigger value="all">All leads</TabsTrigger>
+              <TabsTrigger value="starred">Starred</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        ) : (
+          <Tabs value={tabValue} onValueChange={(v) => set({ tab: v === "starred" ? "starred" : null, by: null })} className="shrink-0">
+            <TabsList>
+              <TabsTrigger value="all">All leads</TabsTrigger>
+              <TabsTrigger value="starred">Starred</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        )}
         {isAdmin && query.starred ? (
           <StaffSelect
             value={query.by}
@@ -412,11 +442,15 @@ export function LeadsView({ initialNiches, initial }: { initialNiches: NicheOpti
           <EmptyState title="No starred leads" description="Tap the star on any lead to keep it here. Pin a lead to keep it on top of every list (up to 50)." />
         )
       ) : data && data.total === 0 ? (
-        <EmptyState
-          title={query.q || activeFilters ? "No leads match" : "No leads yet"}
-          description={query.q || activeFilters ? "Try a different search or clear filters." : "Add your first lead to get started."}
-          action={!query.q && !activeFilters ? <Button onClick={() => setCreateOpen(true)}><Plus /> Add lead</Button> : undefined}
-        />
+        query.q || activeFilters || !outcome ? (
+          <EmptyState
+            title={query.q || activeFilters ? "No leads match" : "No leads yet"}
+            description={query.q || activeFilters ? "Try a different search or clear filters." : "Add your first lead to get started."}
+            action={!query.q && !activeFilters ? <Button onClick={() => setCreateOpen(true)}><Plus /> Add lead</Button> : undefined}
+          />
+        ) : (
+          <EmptyState title={OUTCOME_TEXT[outcome].empty} description={OUTCOME_TEXT[outcome].emptyHint} />
+        )
       ) : (
         <div className={cn("transition-opacity", isStale && "opacity-60")} aria-busy={isStale}>
           {/* Desktop table */}

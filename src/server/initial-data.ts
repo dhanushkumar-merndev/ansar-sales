@@ -32,8 +32,9 @@ async function read<T>(key: string, fn: (sb: Awaited<ReturnType<typeof createCli
   }
 }
 
-export function initialLeads(profile: CurrentProfile, sp: SearchParams): Initial<StarredPageResult<LeadListItem>> {
-  const q = parseLeadQuery(toParams(sp), profile.role === "admin");
+export function initialLeads(profile: CurrentProfile, sp: SearchParams, outcome?: "won" | "lost"): Initial<StarredPageResult<LeadListItem>> {
+  // Same options as LeadsView, so both build the same query key.
+  const q = parseLeadQuery(toParams(sp), profile.role === "admin", { withViews: profile.features.includes("projects"), outcome });
   return read(leadsQueryKey(profile.id, q), async (sb) => {
     const { data, error } = await sb.rpc("list_leads", leadListArgs(q));
     if (error) throw error;

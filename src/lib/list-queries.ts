@@ -33,6 +33,13 @@ export function unwrapStarredPage<T>(data: Json | null, page: number, pageSize: 
   return { ...toPageResult(r.items, Number(r.total), page, pageSize), pinnedCount: Number(r.pinned_count ?? 0) };
 }
 
+/** Projects companies: the Leads page's Stage tab ('stage': open leads not on the Pipeline page), and the Won / Lost pages. */
+export const LEAD_VIEWS = ["stage", "won", "lost"] as const;
+export type LeadView = (typeof LEAD_VIEWS)[number];
+
+/** Which lead list is showing: the Won / Lost page, else the Leads page (whose default tab is Stage when `withViews`). */
+export type LeadListOptions = { withViews?: boolean; outcome?: "won" | "lost" };
+
 export type LeadQuery = {
   /** Pipeline stage id. */
   q: string; stage: string | null; niche: string | null;
@@ -41,12 +48,15 @@ export type LeadQuery = {
   from: string | null; to: string | null; overdue: boolean; archived: boolean; starred: boolean;
   /** Admin only, Starred tab: whose stars and pins to show (null = mine). */
   by: string | null;
+  /** null = every lead. */
+  view: LeadView | null;
   sort: string; dir: "asc" | "desc"; page: number; pageSize: number;
 };
 
 /** Sanitized lead-list state from the URL (the database validates again). */
-export function parseLeadQuery(params: Params, isAdmin: boolean): LeadQuery {
+export function parseLeadQuery(params: Params, isAdmin: boolean, opts: LeadListOptions = {}): LeadQuery {
   const { page, pageSize } = parsePaging(params, LEADS_PAGE_SIZE);
+  const tab = opts.outcome ? null : params.get("tab");
   const stage = params.get("stage");
   const temp = params.get("temp");
   const sort = params.get("sort");
@@ -60,8 +70,9 @@ export function parseLeadQuery(params: Params, isAdmin: boolean): LeadQuery {
     ...dayRange(params),
     overdue: params.get("overdue") === "1",
     archived: isAdmin && params.get("archived") === "1",
-    starred: params.get("tab") === "starred",
-    by: isAdmin && params.get("tab") === "starred" && UUID_RE.test(params.get("by") ?? "") ? params.get("by") : null,
+    starred: tab === "starred",
+    by: isAdmin && tab === "starred" && UUID_RE.test(params.get("by") ?? "") ? params.get("by") : null,
+    view: opts.outcome ?? (opts.withViews && !tab ? "stage" : null),
     sort: LEAD_SORTS.includes(sort as (typeof LEAD_SORTS)[number]) ? sort! : "created_at",
     dir: params.get("dir") === "asc" ? "asc" : "desc",
     page,
@@ -89,6 +100,8 @@ export function leadListArgs(p: LeadQuery) {
     p_temperature: p.temperature ?? undefined,
     p_starred_by: p.by ?? undefined,
     p_source: p.source ?? undefined,
+    // Left out when null, so lists without a view don't need 20261008006800.
+    p_view: p.view ?? undefined,
   };
 }
 

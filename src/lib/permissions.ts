@@ -31,11 +31,11 @@ export const can = {
 };
 
 export type NavKey =
-  | "dashboard" | "my-work" | "team" | "leads" | "pipeline" | "follow-ups" | "projects" | "site-visits" | "payments" | "library" | "finance"
+  | "dashboard" | "my-work" | "team" | "leads" | "leads-won" | "leads-lost" | "pipeline" | "follow-ups" | "projects" | "site-visits" | "payments" | "library" | "finance"
   | "reports" | "ads" | "ad-results" | "automation" | "users";
 
 const NAV_ORDER: NavKey[] = [
-  "dashboard", "my-work", "team", "leads", "pipeline", "follow-ups", "projects", "site-visits", "payments", "library", "finance",
+  "dashboard", "my-work", "team", "leads", "leads-won", "leads-lost", "pipeline", "follow-ups", "projects", "site-visits", "payments", "library", "finance",
   "reports", "ads", "ad-results", "automation", "users",
 ];
 
@@ -59,6 +59,8 @@ export function navFor(roles: Roles, features: readonly string[] = []): NavKey[]
   if (can.useLeads(list) || can.useFinance(list)) items.add("dashboard");
   if (can.useLeads(list)) items.add("leads").add("pipeline").add("follow-ups").add("library");
   if (projects) {
+    // Won / Lost leads get their own pages; the Leads page's default tab leaves them out.
+    if (can.useLeads(list)) items.add("leads-won").add("leads-lost");
     if (can.useMyWork(list)) items.add("my-work");
     if (can.viewTeamWork(list)) items.add("team");
     if (can.useProjects(list)) items.add("projects");

@@ -17,6 +17,14 @@ describe("sidebar", () => {
     expect(navFor(["ads_manager"], ["no_ads"])).toEqual([]);
   });
 
+  it("shows Won and Lost right under Leads in companies with Projects, to lead users only", () => {
+    const admin = navFor(["admin"], ["projects"]);
+    expect(admin.slice(admin.indexOf("leads"), admin.indexOf("leads") + 3)).toEqual(["leads", "leads-won", "leads-lost"]);
+    expect(navFor(["sales"], ["projects"])).toEqual(expect.arrayContaining(["leads-won", "leads-lost"]));
+    expect(navFor(["landscape_designer"], ["projects"])).not.toContain("leads-won");
+    expect(navFor(["admin"], [])).not.toContain("leads-won"); // Projects switched off
+  });
+
   it("shows only the leads module inside an ads client's CRM", () => {
     const ws = ["client_workspace", "no_ads"];
     expect(navFor(["admin"], ws)).toEqual(["dashboard", "leads", "follow-ups", "ad-results", "users"]);

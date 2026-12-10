@@ -5060,6 +5060,7 @@ export type Database = {
           p_from: number
           p_to: number
           p_source?: string
+          p_view?: string
         }
         Returns: Json
       }
@@ -5083,6 +5084,7 @@ export type Database = {
           p_source?: string
           p_new_owner_id: string
           p_fingerprint?: string
+          p_view?: string
         }
         Returns: Json
       }
@@ -5104,6 +5106,7 @@ export type Database = {
           p_temperature?: Database["public"]["Enums"]["lead_temperature"] | null
           p_starred_by?: string
           p_source?: string
+          p_view?: string
         }
         Returns: Json
       }

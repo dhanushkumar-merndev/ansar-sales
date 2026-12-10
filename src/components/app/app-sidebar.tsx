@@ -4,7 +4,7 @@ import { startTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  CalendarClock, ChartColumn, ChevronsUpDown, ClipboardList, Contact, FolderKanban, FolderOpen, IndianRupee, LayoutDashboard, LogOut, MapPin, Megaphone, Route, Settings, Users, UsersRound, Wallet, Workflow,
+  CalendarClock, ChartColumn, ChevronsUpDown, CircleX, ClipboardList, Contact, FolderKanban, FolderOpen, IndianRupee, LayoutDashboard, LogOut, MapPin, Megaphone, Route, Settings, Trophy, Users, UsersRound, Wallet, Workflow,
 } from "lucide-react";
 import { CompanySwitcher } from "@/components/app/company-switcher";
 import { useProfile } from "@/components/providers/profile-provider";
@@ -34,6 +34,8 @@ const ITEMS: Record<NavKey, { label: string; href: string; icon: React.Component
   "my-work": { label: "My work", href: "/my-work", icon: ClipboardList },
   team: { label: "Team", href: "/team", icon: UsersRound },
   leads: { label: "Leads", href: "/leads", icon: Contact },
+  "leads-won": { label: "Won", href: "/leads/won", icon: Trophy },
+  "leads-lost": { label: "Lost", href: "/leads/lost", icon: CircleX },
   pipeline: { label: "Pipeline", href: "/pipeline", icon: Route },
   "follow-ups": { label: "Follow-ups", href: "/follow-ups", icon: CalendarClock },
   projects: { label: "Projects", href: "/projects", icon: FolderKanban },
@@ -52,6 +54,9 @@ export function AppSidebar() {
   const pathname = usePathname();
   const profile = useProfile();
   const nav = navFor(profile.roles, profile.features);
+  // The longest matching href is the active item, so Leads isn't also lit on /leads/won.
+  const matches = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const activeHref = nav.map((k) => ITEMS[k].href).filter(matches).sort((a, b) => b.length - a.length)[0];
   const { state, setOpen, setOpenMobile } = useSidebar();
   const isCollapsed = state === "collapsed";
 
@@ -66,7 +71,7 @@ export function AppSidebar() {
             <SidebarMenu>
               {nav.map((key) => {
                 const item = ITEMS[key];
-                const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                const active = item.href === activeHref;
                 return (
                   <SidebarMenuItem key={key}>
                     <SidebarMenuButton asChild isActive={active} tooltip={item.label} className="h-9 rounded-lg text-[14px] data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium">
