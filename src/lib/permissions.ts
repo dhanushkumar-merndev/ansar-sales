@@ -35,7 +35,7 @@ export type NavKey =
   | "reports" | "ads" | "ad-results" | "automation" | "users";
 
 const NAV_ORDER: NavKey[] = [
-  "dashboard", "my-work", "team", "leads", "leads-won", "leads-lost", "pipeline", "follow-ups", "projects", "site-visits", "payments", "library", "finance",
+  "dashboard", "my-work", "team", "leads", "pipeline", "leads-won", "leads-lost", "follow-ups", "projects", "site-visits", "payments", "library", "finance",
   "reports", "ads", "ad-results", "automation", "users",
 ];
 
