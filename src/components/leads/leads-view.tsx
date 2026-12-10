@@ -288,16 +288,16 @@ export function LeadsView({ initialNiches, initial, outcome }: {
   );
 
   const filters = (
-    <div className="grid gap-3 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center">
+    <div className="grid gap-3 sm:grid-cols-2 lg:contents">
       <Select value={query.stage ?? "__all"} onValueChange={(v) => set({ stage: v === "__all" ? null : v })}>
-        <SelectTrigger className="w-full lg:w-[160px]" aria-label="Stage"><SelectValue placeholder="All stages" /></SelectTrigger>
+        <SelectTrigger className="w-full lg:w-[140px]" aria-label="Stage"><SelectValue placeholder="All stages" /></SelectTrigger>
         <SelectContent>
           <SelectItem value="__all">All stages</SelectItem>
           {stageOptions.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
         </SelectContent>
       </Select>
       <Select value={query.temperature ?? "__all"} onValueChange={(v) => set({ temp: v === "__all" ? null : v })}>
-        <SelectTrigger className="w-full lg:w-[170px]" aria-label="Temperature"><SelectValue placeholder="All temperatures" /></SelectTrigger>
+        <SelectTrigger className="w-full lg:w-[155px]" aria-label="Temperature"><SelectValue placeholder="All temperatures" /></SelectTrigger>
         <SelectContent>
           <SelectItem value="__all">All temperatures</SelectItem>
           {LEAD_TEMPERATURES.map((t) => <SelectItem key={t} value={t}>{TEMPERATURE_LABELS[t]}</SelectItem>)}
@@ -309,10 +309,10 @@ export function LeadsView({ initialNiches, initial, outcome }: {
         initialOptions={initialNiches}
         allowCreate={false}
         placeholder="All niches"
-        className="lg:w-[180px]"
+        className="lg:w-[150px]"
       />
       <Select value={query.source ?? "__all"} onValueChange={(v) => set({ source: v === "__all" ? null : v })}>
-        <SelectTrigger className="w-full lg:w-[160px]" aria-label="Source"><SelectValue placeholder="All sources" /></SelectTrigger>
+        <SelectTrigger className="w-full lg:w-[140px]" aria-label="Source"><SelectValue placeholder="All sources" /></SelectTrigger>
         <SelectContent>
           <SelectItem value="__all">All sources</SelectItem>
           <SelectItem value="facebook">Facebook</SelectItem>
@@ -322,7 +322,7 @@ export function LeadsView({ initialNiches, initial, outcome }: {
           ) : null}
         </SelectContent>
       </Select>
-      {isAdmin ? <StaffSelect value={query.owner} onChange={(v) => set({ owner: v })} allowAny className="w-full lg:w-[170px]" /> : null}
+      {isAdmin ? <StaffSelect value={query.owner} onChange={(v) => set({ owner: v })} allowAny className="w-full lg:w-[150px]" /> : null}
       {/* On desktop the date picker sits in the page header. */}
       <div className="lg:hidden">{datePicker}</div>
       {/* Kept together so Clear and the spinner never wrap onto a line of their own. */}
@@ -395,7 +395,7 @@ export function LeadsView({ initialNiches, initial, outcome }: {
             className="w-full sm:w-[190px]"
           />
         ) : null}
-        <div className="relative w-full min-w-0 flex-1 sm:min-w-[200px]">
+        <div className="relative w-full min-w-0 flex-1 sm:min-w-[200px] lg:min-w-[180px]">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
