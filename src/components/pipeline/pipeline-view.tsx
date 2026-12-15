@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { CalendarClock, ChartColumn, ChartPie, ChevronRight, Eye, FolderKanban, Route, Search, StickyNote, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import { ChartCard, Donut } from "@/components/dashboard/widgets";
 import { CallButton, WhatsAppButton } from "@/components/leads/call-button";
 import { NoteBody, NoteMeta, useLeadNotes } from "@/components/leads/call-notes";
 import { StaffSelect } from "@/components/leads/staff-select";
+import { PipelineBoard } from "@/components/pipeline/pipeline-board";
 import { JourneyChart, journeyBars, type JourneyBar } from "@/components/pipeline/pipeline-chart";
 import { useProfile } from "@/components/providers/profile-provider";
 import { Badge } from "@/components/ui/badge";
@@ -25,8 +26,8 @@ import { formatCount } from "@/lib/format";
 import { lastPage, parsePaging } from "@/lib/pagination";
 import { can } from "@/lib/permissions";
 import {
-  isPipelineStep, LOST_REASONS, lostReasonLabel, PIPELINE_STEPS, STEP_BADGE, STEP_HEX, STEP_LABELS,
-  type PipelineItem, type PipelineStep, type PipelineSummary,
+  isPipelineStep, journeySteps, LOST_REASONS, lostReasonLabel, STEP_BADGE, STEP_HEX, STEP_LABELS,
+  type BoardColumn, type PipelineItem, type PipelineStep, type PipelineSummary,
 } from "@/lib/pipeline";
 import { createClient } from "@/lib/supabase/client";
 import { formatDateTime, formatRelative } from "@/lib/time";
@@ -108,7 +109,7 @@ export function PipelineView() {
     () => (summary.data?.lost_reasons ?? []).map((r, i) => ({ name: lostReasonLabel(r.reason === "none" ? null : r.reason), value: r.count, color: LOST_COLORS[i % LOST_COLORS.length] })),
     [summary.data],
   );
-  const steps = PIPELINE_STEPS.filter((s) => s !== "project" || withProjects);
+  const steps: PipelineStep[] = [...journeySteps(withProjects), "lost"];
   const filtered = !!(query.step || query.reason || query.projectStep || query.q || query.owner);
 
   // The lead whose details are open: a bottom drawer on phones (tap a row), a popup on tablets and laptops (View). The last one is kept while it closes,
@@ -117,6 +118,12 @@ export function PipelineView() {
   const [chartOpen, setChartOpen] = useState<"journey" | "lost" | null>(null);
   const isPhone = useIsPhone();
   const drawerLead = drawer ? (list.data?.items.find((l) => l.id === drawer.lead.id) ?? drawer.lead) : null;
+  // Board "View all": filter the list to that column and bring it into view.
+  const listTop = useRef<HTMLDivElement>(null);
+  const showColumn = useCallback((c: BoardColumn) => {
+    set({ step: c, reason: null, pstep: null });
+    listTop.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [set]);
 
   return (
     <>
@@ -126,8 +133,9 @@ export function PipelineView() {
         <div className="min-w-0">
           <h1 className="text-xl font-semibold tracking-tight md:text-2xl">Pipeline</h1>
           <p className="mt-1 hidden text-sm text-muted-foreground sm:block">
-            Where every lead is: New → Contacted → Follow-up → Qualified{withProjects ? " → Project" : ""}, or Lost with the reason.
-            {withProjects ? " Only leads added with the pipeline button on the Leads page (and leads with a project) are here." : ""}
+            {withProjects
+              ? "Qualified → Proposal → Follow Up → Closing → Project. Drag a card (or use its menu) to move it. Only leads added with the pipeline button on the Leads page (and leads with a project) are here."
+              : "Where every lead is: New → Contacted → Follow Up → Qualified, or Lost with the reason."}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -146,7 +154,9 @@ export function PipelineView() {
       </div>
 
       <div className="space-y-5">
-        {summary.error && !summary.data ? <ErrorState message={summary.error} onRetry={summary.refetch} /> : (
+        {withProjects ? (
+          <PipelineBoard owner={query.owner} showOwner={isAdmin} onOpen={(l) => setDrawer({ lead: l, open: true })} onShowAll={showColumn} />
+        ) : summary.error && !summary.data ? <ErrorState message={summary.error} onRetry={summary.refetch} /> : (
           <>
           {/* Phones: two buttons that open each chart in a popup, so the list starts near the top. */}
           <div className="grid grid-cols-2 gap-2 sm:hidden">
@@ -195,7 +205,7 @@ export function PipelineView() {
           </>
         )}
 
-        <div className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible sm:pb-0">
+        <div ref={listTop} className="-mx-1 flex scroll-mt-20 items-center gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible sm:pb-0">
           <StepChip label="All" count={summary.data?.total} active={!query.step} onClick={() => set({ step: null, reason: null, pstep: null })} />
           {steps.map((s) => (
             <StepChip
@@ -356,11 +366,9 @@ function StepChip({ label, count, active, onClick, color, small }: {
   );
 }
 
-const TRACK: PipelineStep[] = ["new", "contacted", "follow_up", "qualified", "project"];
-
 /** Dots for the journey so far; a lost lead ends in a red cross. */
 function JourneyTrack({ step, withProjects, compact }: { step: PipelineStep; withProjects: boolean; compact?: boolean }) {
-  const track = withProjects ? TRACK : TRACK.slice(0, 4);
+  const track = journeySteps(withProjects);
   const reached = step === "lost" ? -1 : track.indexOf(step);
   return (
     <ol className="flex shrink-0 items-center" aria-label={`Journey: ${STEP_LABELS[step]}`}>
@@ -435,7 +443,7 @@ function PipelineRow({ lead: l, showOwner, withProjects, onOpen }: { lead: Pipel
 
 /** Phones: what the dots mean, once above the list. */
 function JourneyLegend({ withProjects }: { withProjects: boolean }) {
-  const track = withProjects ? TRACK : TRACK.slice(0, 4);
+  const track = journeySteps(withProjects);
   return (
     // Pinned under the top bar (h-14) while the list scrolls; wraps so every step is visible.
     <div
@@ -457,7 +465,7 @@ function JourneyLegend({ withProjects }: { withProjects: boolean }) {
 
 /** The drawer's journey: every step named under its dot; done steps filled, the current one ringed. */
 function LabelledJourney({ step, withProjects }: { step: PipelineStep; withProjects: boolean }) {
-  const track = withProjects ? TRACK : TRACK.slice(0, 4);
+  const track = journeySteps(withProjects);
   const lost = step === "lost";
   const reached = lost ? -1 : track.indexOf(step);
   const steps: PipelineStep[] = lost ? [...track, "lost"] : track;

@@ -4824,6 +4824,14 @@ export type Database = {
         }
         Returns: Json
       }
+      pipeline_board: {
+        Args: {
+          p_owner_id?: string | null
+          p_search?: string | null
+          p_limit?: number
+        }
+        Returns: Json
+      }
       pipeline_summary: {
         Args: {
           p_owner_id?: string | null
@@ -4834,6 +4842,10 @@ export type Database = {
       }
       set_lead_in_pipeline: {
         Args: { p_lead_id: string; p_on: boolean }
+        Returns: Json
+      }
+      set_lead_pipeline_column: {
+        Args: { p_lead_id: string; p_column: string }
         Returns: Json
       }
       set_lead_lost: {

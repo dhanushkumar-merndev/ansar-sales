@@ -19,12 +19,14 @@ import { PROJECT_STEP_HEX, STEP_HEX, STEP_LABELS, type PipelineStep, type Pipeli
 export type JourneyBar = { key: string; label: string; value: number; color: string; step: PipelineStep; projectStep?: string };
 
 /**
- * The journey in order: New → Contacted → Follow-up → Qualified → each project phase category → Lost.
- * Without projects (or none yet), "In project" stays one bar.
+ * The journey in order. Projects module: Qualified → Proposal → Follow Up → Closing → each project phase category
+ * (one "In project" bar while there are none) → Lost. Otherwise: New → Contacted → Follow Up → Qualified → Lost.
  */
 export function journeyBars(s: PipelineSummary, withProjects: boolean): JourneyBar[] {
   const bar = (step: PipelineStep): JourneyBar => ({ key: step, label: STEP_LABELS[step], value: s.steps[step] ?? 0, color: STEP_HEX[step], step });
-  const bars = [bar("new"), bar("contacted"), bar("follow_up"), bar("qualified")];
+  const bars = withProjects
+    ? [bar("qualified"), bar("proposal"), bar("follow_up"), bar("closing")]
+    : [bar("new"), bar("contacted"), bar("follow_up"), bar("qualified")];
   if (withProjects && s.project_steps.length) {
     s.project_steps.forEach((p, i) => bars.push({
       key: `project:${p.step}`, label: `Project · ${p.step}`, value: p.count,

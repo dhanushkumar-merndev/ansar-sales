@@ -14,14 +14,29 @@ export const LOST_REASON_KEYS = Object.keys(LOST_REASONS) as [LostReason, ...Los
 export const lostReasonLabel = (r: string | null | undefined) =>
   r && r in LOST_REASONS ? LOST_REASONS[r as LostReason] : "No reason given";
 
-export const PIPELINE_STEPS = ["new", "contacted", "follow_up", "qualified", "project", "lost"] as const;
+export const PIPELINE_STEPS = ["new", "contacted", "follow_up", "qualified", "proposal", "closing", "project", "lost"] as const;
 export type PipelineStep = (typeof PIPELINE_STEPS)[number];
+
+/**
+ * Projects module (Star Gardens): the board's columns, moved by hand (migration 20261008006900).
+ * A lead with a project ("In project") or in a lost stage ("Lost") is off the board.
+ */
+export const BOARD_COLUMNS = ["qualified", "proposal", "follow_up", "closing"] as const;
+export type BoardColumn = (typeof BOARD_COLUMNS)[number];
+export const isBoardColumn = (v: string | null | undefined): v is BoardColumn =>
+  !!v && (BOARD_COLUMNS as readonly string[]).includes(v);
+
+/** The steps (chips, dots) in journey order: the board's columns with projects, the derived journey without. */
+export const journeySteps = (withProjects: boolean): PipelineStep[] =>
+  withProjects ? [...BOARD_COLUMNS, "project"] : ["new", "contacted", "follow_up", "qualified"];
 
 export const STEP_LABELS: Record<PipelineStep, string> = {
   new: "New",
   contacted: "Contacted",
-  follow_up: "Follow-up",
+  follow_up: "Follow Up",
   qualified: "Qualified",
+  proposal: "Proposal",
+  closing: "Closing",
   project: "In project",
   lost: "Lost",
 };
@@ -32,6 +47,8 @@ export const STEP_HEX: Record<PipelineStep, string> = {
   contacted: "#60a5fa",
   follow_up: "#fbbf24",
   qualified: "#a78bfa",
+  proposal: "#22d3ee",
+  closing: "#fb923c",
   project: "#34d399",
   lost: "#f87171",
 };
@@ -41,6 +58,8 @@ export const STEP_BADGE: Record<PipelineStep, string> = {
   contacted: "border-blue-400/30 bg-blue-400/10 text-blue-300",
   follow_up: "border-amber-400/30 bg-amber-400/10 text-amber-300",
   qualified: "border-violet-400/30 bg-violet-400/10 text-violet-300",
+  proposal: "border-cyan-400/30 bg-cyan-400/10 text-cyan-300",
+  closing: "border-orange-400/30 bg-orange-400/10 text-orange-300",
   project: "border-emerald-400/30 bg-emerald-400/10 text-emerald-300",
   lost: "border-red-400/30 bg-red-400/10 text-red-300",
 };
