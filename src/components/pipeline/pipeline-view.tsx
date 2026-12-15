@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { CalendarClock, ChartColumn, ChartPie, ChevronRight, Eye, FolderKanban, Route, Search, StickyNote, UserRound, X } from "lucide-react";
+import { CalendarClock, ChartColumn, ChartPie, ChevronRight, Eye, FolderKanban, Info, Route, Search, StickyNote, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { usePreloadCharts } from "@/components/charts/chart";
 import { DataPagination } from "@/components/common/data-pagination";
@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useUrlSearch } from "@/hooks/use-url-search";
@@ -127,16 +128,13 @@ export function PipelineView() {
 
   return (
     <>
-      {/* Like PageHeader, but the owner picker stays on the title's row on phones and the description is hidden there
-          (the dot legend above the list explains the steps). */}
-      <div className="mb-5 flex items-center justify-between gap-3 sm:items-end">
+      {/* Like PageHeader, but the owner picker stays on the title's row and the description is behind the ⓘ button. */}
+      <div className="mb-5 flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight md:text-2xl">Pipeline</h1>
-          <p className="mt-1 hidden text-sm text-muted-foreground sm:block">
-            {withProjects
-              ? "New → Contacted → Qualified → Proposal sent → Follow up → Closing (won or in project), or Lost. The board follows each lead's status; drag a card (or use its menu) to change the status. Only leads added with the pipeline button on the Leads page (and leads with a project) are here."
-              : "Where every lead is: New → Contacted → Follow Up → Qualified, or Lost with the reason."}
-          </p>
+          <div className="flex items-center gap-1.5">
+            <h1 className="text-xl font-semibold tracking-tight md:text-2xl">Pipeline</h1>
+            <PipelineInfo withProjects={withProjects} />
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <FetchingIndicator show={(summary.isFetching && !summary.isInitialLoading) || (list.isFetching && !list.isInitialLoading)} />
@@ -314,6 +312,30 @@ export function PipelineView() {
         onRemoved={() => { setDrawer((d) => (d ? { ...d, open: false } : d)); list.refetch(); summary.refetch(); }}
       />
     </>
+  );
+}
+
+/** The ⓘ next to the title: how the page works, on tap or click (phones too). */
+function PipelineInfo({ withProjects }: { withProjects: boolean }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size="icon-sm" className="size-7 rounded-full text-muted-foreground hover:text-foreground" aria-label="How the pipeline works">
+          <Info />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-[min(22rem,calc(100vw-2rem))] text-sm leading-relaxed">
+        {withProjects ? (
+          <div className="space-y-2">
+            <p className="font-medium">New → Contacted → Qualified → Proposal sent → Follow up → Closing (won or in project), or Lost.</p>
+            <p className="text-muted-foreground">The board follows each lead&apos;s status. Drag a card (or use its ⋯ menu) to change the status; Closing sets Won.</p>
+            <p className="text-muted-foreground">Only leads added with the pipeline button on the Leads page (and leads with a project) are here.</p>
+          </div>
+        ) : (
+          <p className="text-muted-foreground">Where every lead is: New → Contacted → Follow Up → Qualified, or Lost with the reason.</p>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 }
 
