@@ -18,8 +18,9 @@ export const PIPELINE_STEPS = ["new", "contacted", "follow_up", "qualified", "pr
 export type PipelineStep = (typeof PIPELINE_STEPS)[number];
 
 /**
- * Projects module (Star Gardens): the board's columns, moved by hand (migration 20261008006900).
- * A lead with a project ("In project") or in a lost stage ("Lost") is off the board.
+ * Projects module (Star Gardens): the board's columns, set only by the lead's stage (pipeline_stages.board_column,
+ * migration 20261008007000): Qualified, Proposal sent, Follow up; Won or a project → Closing. New / Contacted /
+ * Lost leads are in the list below, not on the board.
  */
 export const BOARD_COLUMNS = ["qualified", "proposal", "follow_up", "closing"] as const;
 export type BoardColumn = (typeof BOARD_COLUMNS)[number];
@@ -28,7 +29,7 @@ export const isBoardColumn = (v: string | null | undefined): v is BoardColumn =>
 
 /** The steps (chips, dots) in journey order: the board's columns with projects, the derived journey without. */
 export const journeySteps = (withProjects: boolean): PipelineStep[] =>
-  withProjects ? [...BOARD_COLUMNS, "project"] : ["new", "contacted", "follow_up", "qualified"];
+  withProjects ? ["new", "contacted", ...BOARD_COLUMNS] : ["new", "contacted", "follow_up", "qualified"];
 
 export const STEP_LABELS: Record<PipelineStep, string> = {
   new: "New",

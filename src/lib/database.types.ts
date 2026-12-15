@@ -2416,6 +2416,7 @@ export type Database = {
       pipeline_stages: {
         Row: {
           archived_at: string | null
+          board_column: string | null
           color: string
           company_id: string
           created_at: string
@@ -2427,6 +2428,7 @@ export type Database = {
         }
         Insert: {
           archived_at?: string | null
+          board_column?: string | null
           color?: string
           company_id: string
           created_at?: string
@@ -2438,6 +2440,7 @@ export type Database = {
         }
         Update: {
           archived_at?: string | null
+          board_column?: string | null
           color?: string
           company_id?: string
           created_at?: string
@@ -4842,10 +4845,6 @@ export type Database = {
       }
       set_lead_in_pipeline: {
         Args: { p_lead_id: string; p_on: boolean }
-        Returns: Json
-      }
-      set_lead_pipeline_column: {
-        Args: { p_lead_id: string; p_column: string }
         Returns: Json
       }
       set_lead_lost: {

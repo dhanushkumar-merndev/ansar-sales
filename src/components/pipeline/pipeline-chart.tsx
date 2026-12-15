@@ -13,28 +13,20 @@ import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { createClient } from "@/lib/supabase/client";
 import { formatCount } from "@/lib/format";
-import { PROJECT_STEP_HEX, STEP_HEX, STEP_LABELS, type PipelineStep, type PipelineSummary } from "@/lib/pipeline";
+import { STEP_HEX, STEP_LABELS, type PipelineStep, type PipelineSummary } from "@/lib/pipeline";
 
 /** One bar of the journey: a step, or (projects module) a project phase category. */
 export type JourneyBar = { key: string; label: string; value: number; color: string; step: PipelineStep; projectStep?: string };
 
 /**
- * The journey in order. Projects module: Qualified → Proposal → Follow Up → Closing → each project phase category
- * (one "In project" bar while there are none) → Lost. Otherwise: New → Contacted → Follow Up → Qualified → Lost.
+ * The journey in order. Projects module: Qualified → Proposal → Follow Up → Closing (won leads and projects) → Lost.
+ * Otherwise: New → Contacted → Follow Up → Qualified → Lost.
  */
 export function journeyBars(s: PipelineSummary, withProjects: boolean): JourneyBar[] {
   const bar = (step: PipelineStep): JourneyBar => ({ key: step, label: STEP_LABELS[step], value: s.steps[step] ?? 0, color: STEP_HEX[step], step });
   const bars = withProjects
     ? [bar("qualified"), bar("proposal"), bar("follow_up"), bar("closing")]
     : [bar("new"), bar("contacted"), bar("follow_up"), bar("qualified")];
-  if (withProjects && s.project_steps.length) {
-    s.project_steps.forEach((p, i) => bars.push({
-      key: `project:${p.step}`, label: `Project · ${p.step}`, value: p.count,
-      color: PROJECT_STEP_HEX[Math.min(i, PROJECT_STEP_HEX.length - 1)], step: "project", projectStep: p.step,
-    }));
-  } else if (withProjects) {
-    bars.push(bar("project"));
-  }
   bars.push(bar("lost"));
   return bars;
 }

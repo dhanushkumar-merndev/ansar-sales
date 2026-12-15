@@ -134,7 +134,7 @@ export function PipelineView() {
           <h1 className="text-xl font-semibold tracking-tight md:text-2xl">Pipeline</h1>
           <p className="mt-1 hidden text-sm text-muted-foreground sm:block">
             {withProjects
-              ? "Qualified → Proposal → Follow Up → Closing → Project. Drag a card (or use its menu) to move it. Only leads added with the pipeline button on the Leads page (and leads with a project) are here."
+              ? "New → Contacted → Qualified → Proposal sent → Follow up → Closing (won or in project), or Lost. The board follows each lead's status. Only leads added with the pipeline button on the Leads page (and leads with a project) are here."
               : "Where every lead is: New → Contacted → Follow Up → Qualified, or Lost with the reason."}
           </p>
         </div>

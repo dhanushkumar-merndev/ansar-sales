@@ -2,7 +2,6 @@
 
 import { z } from "zod";
 import { dbError } from "@/lib/errors";
-import { BOARD_COLUMNS } from "@/lib/pipeline";
 import { runAction } from "@/server/action-utils";
 
 const ROLES: ("admin" | "sales")[] = ["admin", "sales"];
@@ -33,15 +32,6 @@ export async function toggleLeadPipeline(input: unknown) {
     const { error } = await supabase.rpc("set_lead_in_pipeline", { p_lead_id: d.id, p_on: d.on });
     if (error) return dbError(error);
     return { ok: true, data: { in_pipeline: d.on } };
-  });
-}
-
-/** Projects module: move a pipeline lead to another board column (Qualified, Proposal, Follow Up, Closing). */
-export async function moveLeadOnBoard(input: unknown) {
-  return runAction(ROLES, z.object({ id: z.uuid(), column: z.enum(BOARD_COLUMNS) }), input, async (d, { supabase }) => {
-    const { error } = await supabase.rpc("set_lead_pipeline_column", { p_lead_id: d.id, p_column: d.column });
-    if (error) return dbError(error);
-    return { ok: true, data: { column: d.column } };
   });
 }
 
