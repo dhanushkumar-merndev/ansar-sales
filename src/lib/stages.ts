@@ -1,6 +1,10 @@
 import type { LeadOutcome } from "@/lib/constants";
 
-export type PipelineStage = { id: string; name: string; position: number; kind: LeadOutcome; color: StageColor; archived_at: string | null };
+export type PipelineStage = {
+  id: string; name: string; position: number; kind: LeadOutcome; color: StageColor; archived_at: string | null;
+  /** Projects module: the Pipeline board column this stage puts a lead in (migration 20261008007000). */
+  board_column?: string | null;
+};
 
 export const STAGE_COLORS = ["slate", "blue", "sky", "violet", "amber", "orange", "pink", "emerald", "red"] as const;
 export type StageColor = (typeof STAGE_COLORS)[number];

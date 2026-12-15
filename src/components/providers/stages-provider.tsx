@@ -20,7 +20,7 @@ const StagesContext = createContext<StagesValue>({ stages: [], byId: new Map(), 
 async function fetchStages(signal: AbortSignal) {
   const { data, error } = await createClient()
     .from("pipeline_stages")
-    .select("id, name, position, kind, color, archived_at")
+    .select("id, name, position, kind, color, archived_at, board_column")
     .order("position")
     .order("id")
     .limit(100)
