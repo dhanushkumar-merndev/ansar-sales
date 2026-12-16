@@ -406,8 +406,9 @@ environment variables. Read-only: nothing can be changed through it.
   service role only (no grant to anon/authenticated) and each re-checks the token, the company and the section in SQL.
   File bytes come from Drive or Tigris after `mcp_file_version` allowed the file.
 
-Add it to **ChatGPT** (Plus, Pro, Business or Enterprise): Settings → Apps & Connectors → Advanced settings →
-Developer mode on → Create → paste the URL, Authentication "No authentication". Turn off "Improve the model for
+Add it to **ChatGPT** (Plus, Pro, Business or Enterprise): Plugins → Add → Add custom MCP server → Server URL = the
+link, Authentication "No authentication" (not OAuth) → tick "I understand" → Create as a plugin. (Older menus:
+Settings → Apps & Connectors → Advanced settings → Developer mode on → Create.) Turn off "Improve the model for
 everyone" (Settings → Data controls). **Claude**: Settings → Connectors → Add custom connector → paste the URL.
 
 Check: `npx @modelcontextprotocol/inspector`, transport Streamable HTTP, URL `http://localhost:3000/api/mcp/<token>`:

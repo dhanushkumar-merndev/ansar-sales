@@ -254,10 +254,11 @@ function LinkDialog({ link, withProjects, onClose, onSaved }: {
             <div className="space-y-2">
               <p className="font-medium">Add it to ChatGPT</p>
               <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
-                <li>Settings → Apps &amp; Connectors → Advanced settings → turn on <em>Developer mode</em>.</li>
-                <li>Back in Apps &amp; Connectors, press <em>Create</em>. Name it &quot;{profile.company.name} CRM&quot;.</li>
-                <li>Paste the link as the MCP server URL, choose Authentication: <em>No authentication</em>, tick &quot;I trust this application&quot; and press Create.</li>
-                <li>In a new chat, press + → More → pick the connector, then ask e.g. &quot;Which follow-ups are overdue?&quot;</li>
+                <li>Plugins → <em>Add</em> → <em>Add custom MCP server</em>. Name it &quot;{profile.company.name} CRM&quot;.</li>
+                <li>Connection: <em>Server URL</em>, paste the link. Authentication: change <em>OAuth</em> to <em>No authentication</em>.</li>
+                <li>Tick &quot;I understand and want to continue&quot; and press <em>Create as a plugin</em>.</li>
+                <li>In a new chat, turn the plugin on from the + menu, then ask e.g. &quot;Which follow-ups are overdue?&quot;</li>
+                <li>Older ChatGPT menus: Settings → Apps &amp; Connectors → Advanced settings → <em>Developer mode</em> on → Create.</li>
               </ol>
               <p className="text-xs text-muted-foreground">Needs ChatGPT Plus, Pro, Business or Enterprise. On ChatGPT, also turn off <em>Improve the model for everyone</em> (Settings → Data controls).</p>
             </div>
