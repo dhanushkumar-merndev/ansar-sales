@@ -78,7 +78,7 @@ beforeEach(() => {
 describe("which tools a link offers", () => {
   it("offers only the tools of its sections", () => {
     const names = (s: Parameters<typeof toolsFor>[0]) => toolsFor(s).map((t) => t.name);
-    expect(names(["leads"])).toEqual(expect.arrayContaining(["overview", "team", "search_leads", "get_lead", "search", "fetch"]));
+    expect(names(["leads"])).toEqual(expect.arrayContaining(["overview", "team", "search_leads", "get_lead", "pipeline", "search", "fetch"]));
     expect(names(["leads"])).not.toContain("read_project_file");
     expect(names(["leads"])).not.toContain("finance_summary");
     expect(names(["finance"])).toContain("list_finance_entries");
@@ -129,6 +129,11 @@ describe("the MCP endpoint", () => {
     expect(JSON.parse(r.content[0].text!).items[0].name).toBe("Ravi");
     expect(calls).toContainEqual({ fn: "mcp_check", args: { p_token: TOKEN, p_tool: "search_leads", p_ip: "203.0.113.9", p_user_agent: "openai-mcp/1.0" } });
     expect(calls).toContainEqual({ fn: "mcp_search_leads", args: { p_token: TOKEN, p_query: "ravi", p_outcome: "open" } });
+  });
+
+  it("passes pipeline filters through", async () => {
+    await call("pipeline", { column: "Proposal", owner: "Asha" });
+    expect(calls).toContainEqual({ fn: "mcp_pipeline", args: { p_token: TOKEN, p_column: "Proposal", p_owner: "Asha" } });
   });
 
   it("explains rate limits and database errors in plain words", async () => {

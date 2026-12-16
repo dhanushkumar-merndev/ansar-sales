@@ -4953,6 +4953,20 @@ export type Database = {
         }
         Returns: Json
       }
+      mcp_pipeline: {
+        Args: {
+          p_token: string
+          p_column?: string
+          p_owner?: string
+          p_query?: string
+          p_lost_reason?: string
+          p_created_from?: string
+          p_created_to?: string
+          p_page?: number
+          p_page_size?: number
+        }
+        Returns: Json
+      }
       mcp_project_files: {
         Args: {
           p_token: string

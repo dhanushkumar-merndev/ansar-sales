@@ -298,7 +298,7 @@ function LinkDialog({ link, withProjects, onClose, onSaved }: {
                   <span>
                     <span className="font-medium">{SECTION_LABEL[s]}</span>
                     <span className="block text-xs text-muted-foreground">
-                      {s === "leads" ? "Leads with phone numbers and emails, notes, timeline, follow-ups, team"
+                      {s === "leads" ? "Leads with phone numbers and emails, notes, timeline, follow-ups, the Pipeline, team"
                         : s === "projects" ? "Projects, phases, site visits, and the files (also on Google Drive), which it can open and read"
                         : `Capital and expenses${withProjects ? ", project payments and payment proofs" : ""}`}
                     </span>
@@ -336,7 +336,7 @@ function LinkDialog({ link, withProjects, onClose, onSaved }: {
 
 const TOOL_LABEL: Record<string, string> = {
   overview: "Overview", team: "Team", search_leads: "Search leads", get_lead: "Lead details", list_follow_ups: "Follow-ups",
-  lead_stats: "Lead statistics", list_projects: "Projects", get_project: "Project details", project_files: "Project files",
+  lead_stats: "Lead statistics", pipeline: "Pipeline", list_projects: "Projects", get_project: "Project details", project_files: "Project files",
   search_files: "Search files", read_project_file: "Read a file", finance_summary: "Finance summary",
   list_finance_entries: "Expense / capital entries", search: "Search", fetch: "Fetch",
 };

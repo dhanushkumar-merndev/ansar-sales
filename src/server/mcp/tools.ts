@@ -30,6 +30,8 @@ const ERRORS: Record<string, string> = {
   rate_limited: "Too many requests on this link. Try again in a minute.",
   query_required: "Give a search term.",
   invalid_range: "That date range isn't valid (from must be before to, at most about 3 years).",
+  invalid_column: "No such Pipeline column here. Call pipeline without a column to see the columns.",
+  invalid_lost_reason: "Unknown lost reason. Use Price, Not interested, No budget, Went elsewhere, Not reachable or Other.",
 };
 
 function text(value: unknown): Result {
@@ -152,7 +154,7 @@ const PROJECT_REF = z.string().min(1).max(100).describe("Project id or code, e.g
 export const TOOLS: ToolDef[] = [
   sqlTool({
     name: "overview", title: "Company overview", section: null, input: z.object({}),
-    description: "Start here. The company's name, today's date (IST), what this link can read, and headline numbers: leads by stage, follow-ups due today and overdue, won/lost, projects, capital and this month's expenses.",
+    description: "Start here. The company's name, today's date (IST), what this link can read, and headline numbers: leads by stage, the Pipeline board (leads per column, lost reasons), follow-ups due today and overdue, won/lost, projects, capital and this month's expenses.",
   }, "mcp_overview", () => ({})),
   sqlTool({
     name: "team", title: "Team", section: null, input: z.object({}),
@@ -174,7 +176,7 @@ export const TOOLS: ToolDef[] = [
   })),
   sqlTool({
     name: "get_lead", title: "Lead details", section: "leads",
-    description: "Everything about one lead: contact details, stage, owner, follow-ups, and the timeline of notes, calls, status changes and assignments (newest first, last 100).",
+    description: "Everything about one lead: contact details, stage, owner, where it is on the Pipeline (column), lost reason, follow-ups, and the timeline of notes, calls, status changes and assignments (newest first, last 100).",
     input: z.object({ lead_id: z.uuid() }),
   }, "mcp_get_lead", (a) => ({ p_lead_id: a.lead_id })),
   sqlTool({
@@ -193,6 +195,19 @@ export const TOOLS: ToolDef[] = [
       group_by: z.enum(["stage", "outcome", "owner", "niche", "source", "day", "month"]).default("stage"),
     }),
   }, "mcp_lead_stats", (a) => ({ p_from: a.from, p_to: a.to, p_group_by: a.group_by ?? "stage" })),
+
+  sqlTool({
+    name: "pipeline", title: "Pipeline", section: "leads",
+    description: "The Pipeline page: how many pipeline leads are in each column (with projects: New, Contacted, Qualified, Proposal, Follow Up, Closing, Lost; without: New, Contacted, Follow Up, Qualified, In project, Lost), why leads were lost, project steps, and the pipeline leads themselves (column, stage, owner, lost reason, next follow-up, project progress). Filter by column, owner name, lost reason (Price, Not interested, No budget, Went elsewhere, Not reachable, Other), created date range (IST) or a search term. Latest activity first, paged.",
+    input: z.object({
+      column: z.string().max(40).optional().describe("Column name, e.g. Proposal, Follow Up, Closing, Lost."),
+      owner: z.string().max(80).optional(), query: z.string().max(100).optional(),
+      lost_reason: z.string().max(40).optional(), created_from: isoDate.optional(), created_to: isoDate.optional(), ...page,
+    }),
+  }, "mcp_pipeline", (a) => ({
+    p_column: a.column, p_owner: a.owner, p_query: a.query, p_lost_reason: a.lost_reason,
+    p_created_from: a.created_from, p_created_to: a.created_to, p_page: a.page, p_page_size: a.page_size,
+  })),
 
   // Projects
   sqlTool({
