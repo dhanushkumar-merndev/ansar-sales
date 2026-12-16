@@ -118,7 +118,7 @@ export function AppSidebar() {
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
-                  <Link href="/settings" {...PRELOAD_ON_HOVER}><Settings /> Settings</Link>
+                  <Link href="/settings" onClick={() => setOpenMobile(false)} {...PRELOAD_ON_HOVER}><Settings /> Settings</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => startTransition(() => signOutAndReload())}>
                   <LogOut /> Sign out
