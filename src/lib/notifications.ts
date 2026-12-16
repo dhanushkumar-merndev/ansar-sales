@@ -8,7 +8,7 @@ export type NotificationKind =
   | "digest_sales" | "digest_admin" | "digest_finance" | "ads_client_new" | "ad_account_problem"
   | "lead_handed_off" | "project_assigned" | "phase_assigned" | "phase_due_soon" | "phase_overdue" | "phase_submitted"
   | "phase_changes" | "project_at_risk" | "site_visit_reminder" | "payment_due" | "payment_overdue" | "payment_received"
-  | "boq_status" | "snag_assigned" | "project_completed" | "client_feedback" | "lead_untouched";
+  | "boq_status" | "snag_assigned" | "project_completed" | "client_feedback" | "lead_untouched" | "mcp_link";
 
 const TEAM: AppRole[] = ["admin", "architect_manager", "landscape_designer", "execution"];
 
@@ -28,6 +28,7 @@ export const NOTIFICATION_KINDS: { kind: NotificationKind; label: string; descri
   { kind: "digest_finance", label: "Monthly finance summary", description: "1st of the month, 9 AM IST: last month's expenses and capital.", roles: ["admin", "account"] },
   { kind: "ads_client_new", label: "New ads clients", description: "When a won lead is handed to the ads team.", roles: ["admin", "ads_manager"] },
   { kind: "ad_account_problem", label: "Ad account problems", description: "When Meta stops returning a connected ad account's data (expired token, removed access).", roles: ["admin", "ads_manager"] },
+  { kind: "mcp_link", label: "ChatGPT link activity", description: "When an admin creates a ChatGPT link, or a link is used from a new place.", roles: ["admin"] },
   // Projects module (Star Gardens). These only fire in companies with Projects switched on.
   { kind: "lead_handed_off", label: "Leads handed over", description: "When a BDM hands an interested lead to the admins.", roles: ["admin"] },
   { kind: "project_assigned", label: "Added to a project", description: "When you join a project team.", roles: TEAM },

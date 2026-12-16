@@ -8,6 +8,7 @@ import { BrandName } from "@/components/app/brand";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { PageHeader } from "@/components/common/page-header";
 import { DriveSettings } from "@/components/settings/drive-settings";
+import { McpSettings } from "@/components/settings/mcp-settings";
 import { NotificationsCard } from "@/components/settings/notifications-card";
 import { PipelineSettings } from "@/components/settings/pipeline-settings";
 import { TableColumnsCard } from "@/components/settings/table-columns-card";
@@ -37,7 +38,8 @@ export function SettingsView({ whatsappNumber = null, driveConfigured = false }:
   const isAdmin = profile.role === "admin";
   const withDrive = isAdmin && profile.features.includes("projects");
   const asked = params.get("tab");
-  const tab = isAdmin && asked === "pipeline" ? "pipeline" : withDrive && asked === "drive" ? "drive" : "account";
+  const tab = isAdmin && asked === "pipeline" ? "pipeline" : withDrive && asked === "drive" ? "drive"
+    : isAdmin && asked === "ai" ? "ai" : "account";
   return (
     <div className="w-full space-y-6">
       <PageHeader
@@ -45,6 +47,7 @@ export function SettingsView({ whatsappNumber = null, driveConfigured = false }:
         description={tab === "pipeline"
           ? `Lead stages of ${profile.company.name}.`
           : tab === "drive" ? `Where ${profile.company.name}'s project files are stored.`
+          : tab === "ai" ? `Ask ChatGPT or Claude about ${profile.company.name}'s CRM.`
           : `Your account credentials, workspace profile and ${whatsappNumber ? "Telegram / WhatsApp alerts" : "Telegram reminder integration"}.`}
       />
       {isAdmin ? (
@@ -53,10 +56,14 @@ export function SettingsView({ whatsappNumber = null, driveConfigured = false }:
             <TabsTrigger value="account">Account</TabsTrigger>
             <TabsTrigger value="pipeline">Pipeline</TabsTrigger>
             {withDrive ? <TabsTrigger value="drive">Google Drive</TabsTrigger> : null}
+            <TabsTrigger value="ai">ChatGPT</TabsTrigger>
           </TabsList>
         </Tabs>
       ) : null}
-      {tab === "pipeline" ? <PipelineSettings /> : tab === "drive" ? <DriveSettings configured={driveConfigured} /> : <AccountSettings whatsappNumber={whatsappNumber} />}
+      {tab === "pipeline" ? <PipelineSettings />
+        : tab === "drive" ? <DriveSettings configured={driveConfigured} />
+        : tab === "ai" ? <McpSettings />
+        : <AccountSettings whatsappNumber={whatsappNumber} />}
     </div>
   );
 }

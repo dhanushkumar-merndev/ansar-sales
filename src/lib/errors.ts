@@ -120,6 +120,9 @@ const MESSAGES: Record<string, string> = {
   comment_required: "Tell the team what to change.",
   storage_full: "This project's storage is full. Remove old versions or ask the admin to raise the limit.",
   invalid_location: "The location from the phone looks wrong. Try again outside, with location turned on.",
+  too_many_links: "This company already has 20 working ChatGPT links. Revoke one you no longer use.",
+  invalid_label: "Give the link a name (up to 80 characters).",
+  invalid_sections: "Pick at least one thing the link can read.",
 };
 
 /** Maps PostgREST / Postgres errors raised by our SQL to safe, readable messages. */

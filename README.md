@@ -381,3 +381,38 @@ Setup:
 
 Check: upload a file in a project, see it in Drive; add a PDF in a project folder in Drive, press "Sync now",
 see it in the CRM; open both from the CRM and from the client portal.
+
+## Connect ChatGPT / Claude (MCP)
+
+Admins can let ChatGPT or Claude read one company's CRM (Settings → ChatGPT). Migration `…7100` adds it; no new
+environment variables. Read-only: nothing can be changed through it.
+
+- **The link.** "Create link" makes a secret URL `https://<your-app>/api/mcp/<64 hex>`, shown **once** (only its
+  SHA-256 is stored). The URL is the only credential: anyone holding it can read what it allows without signing in,
+  so it is pasted only into the admin's own ChatGPT/Claude. One company per link; at most 20 working links per company.
+- **Settings per link** (dropdowns, changeable later): expiry (90 days, 7, 30, 1 year, never), max requests a minute
+  (60, 30, 120), how long file download links last (15, 5, 60 min), alert on a new place (on/off), and what it can
+  read: **Leads** (contacts with phone numbers and emails, notes, timeline, follow-ups, team), **Projects & files**
+  (projects with the module only: phases, site visits, the files in the CRM and on the connected Google Drive, which it
+  can open: PDF, Excel/CSV and Word as text, JPG/PNG/WEBP up to 5 MB as images, up to 25 MB and about 100,000
+  characters), **Finance** (capital, expenses, project payments; payment-proof folders only with Finance).
+- **Stops working** when revoked, expired, or when the admin who made it is no longer an active admin of the company.
+- **Alerts and log.** Creating a link alerts the company's admins (bell + Telegram/WhatsApp, kind `mcp_link`); with the
+  new-place alert on, the first use and each new network (IPv4 /24, IPv6 /48) alert once a day. ChatGPT's servers change
+  address now and then, so some repeats are expected. Every tool call is in the link's **Usage log** (time, tool, IP,
+  app), kept 90 days (cron `crm-mcp-uses-cleanup`).
+- **How it works.** `/api/mcp/[token]` is a stateless Streamable HTTP MCP server (`@modelcontextprotocol/server`). Each
+  tool first calls `mcp_check` (rate limit, usage log, alert), then one `public.mcp_*` function. Those run as the
+  service role only (no grant to anon/authenticated) and each re-checks the token, the company and the section in SQL.
+  File bytes come from Drive or Tigris after `mcp_file_version` allowed the file.
+
+Add it to **ChatGPT** (Plus, Pro, Business or Enterprise): Settings → Apps & Connectors → Advanced settings →
+Developer mode on → Create → paste the URL, Authentication "No authentication". Turn off "Improve the model for
+everyone" (Settings → Data controls). **Claude**: Settings → Connectors → Add custom connector → paste the URL.
+
+Check: `npx @modelcontextprotocol/inspector`, transport Streamable HTTP, URL `http://localhost:3000/api/mcp/<token>`:
+list the tools, call `overview`, `search_leads`, `read_project_file`; set 30 requests a minute and call quickly to see
+"Too many requests"; revoke and see the next call fail.
+
+Rollout: push migration `…7100` before deploying the app, and redeploy the `reminder-worker` Edge Function (it writes the
+new alert's text).

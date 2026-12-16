@@ -89,7 +89,8 @@ export type NotificationKind =
   | "ads_client_new" | "ad_account_problem"
   | "lead_handed_off" | "project_assigned" | "phase_assigned" | "phase_due_soon" | "phase_overdue" | "phase_submitted"
   | "phase_changes" | "project_at_risk" | "site_visit_reminder" | "payment_due" | "payment_overdue" | "payment_received"
-  | "boq_status" | "snag_assigned" | "project_completed" | "client_feedback" | "whatsapp_paused" | "lead_untouched";
+  | "boq_status" | "snag_assigned" | "project_completed" | "client_feedback" | "whatsapp_paused" | "lead_untouched"
+  | "mcp_link";
 
 const MEMBER_ROLE: Record<string, string> = { architect_manager: "Architect manager", landscape_designer: "Landscape designer", execution: "Execution manager" };
 
@@ -243,6 +244,19 @@ export function describeNotification(kind: NotificationKind, payload: Record<str
       // Bell only (filed by the database when an alert has to wait for the WhatsApp window).
       return fin(["⏸️ WhatsApp alerts paused", "WhatsApp only lets the CRM message you for 24 hours after your last message to it.",
         "Send any message to the CRM's WhatsApp number to get the waiting alerts."], "/settings", [], "Open settings");
+    case "mcp_link": {
+      // Settings → ChatGPT: a link was created, or used from a network it hadn't used in 30 days.
+      const SECTION: Record<string, string> = { leads: "Leads", projects: "Projects & files", finance: "Finance" };
+      const sections = Array.isArray(p.sections) ? p.sections.map((x) => SECTION[String(x)] ?? String(x)).join(", ") : null;
+      if (p.event === "created") {
+        return fin(["🔑 ChatGPT link created", `Link: ${p.label}`, ...(sections ? [`Can read: ${sections}`] : []),
+          `Expires: ${s(p.expires_at) ? due(String(p.expires_at)) : "never"}`, `Created by: ${p.actor}`,
+          "Anyone with this link can read this data. Revoke it in Settings if it wasn't expected."], "/settings?tab=ai", [], "Open settings");
+      }
+      return fin([p.first ? "🔑 ChatGPT link used for the first time" : "🔑 ChatGPT link used from a new place", `Link: ${p.label}`,
+        ...(s(p.ip) ? [`From: ${p.ip}`] : []), ...(s(p.user_agent) ? [`App: ${String(p.user_agent).slice(0, 80)}`] : []),
+        "Not you or your ChatGPT? Revoke the link in Settings."], "/settings?tab=ai", [], "Open settings");
+    }
     case "lead_untouched": {
       // Still in "New", nobody touched it for `days` days. Owners get their own leads; admins (`team`) the company's.
       const leads = (p.leads as UntouchedLead[] | undefined) ?? [];

@@ -2165,6 +2165,126 @@ export type Database = {
           },
         ]
       }
+      mcp_link_uses: {
+        Row: {
+          at: string
+          id: number
+          ip: string | null
+          link_id: string
+          ok: boolean
+          place: string | null
+          tool: string
+          user_agent: string | null
+        }
+        Insert: {
+          at?: string
+          id?: number
+          ip?: string | null
+          link_id: string
+          ok: boolean
+          place?: string | null
+          tool: string
+          user_agent?: string | null
+        }
+        Update: {
+          at?: string
+          id?: number
+          ip?: string | null
+          link_id?: string
+          ok?: boolean
+          place?: string | null
+          tool?: string
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mcp_link_uses_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: false
+            referencedRelation: "mcp_links"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mcp_links: {
+        Row: {
+          alert_new_place: boolean
+          company_id: string
+          created_at: string
+          created_by: string
+          expires_at: string | null
+          file_link_minutes: number
+          id: string
+          label: string
+          last_used_at: string | null
+          rate_per_minute: number
+          revoked_at: string | null
+          revoked_by: string | null
+          sections: string[]
+          token_hash: string
+          updated_at: string
+          use_count: number
+        }
+        Insert: {
+          alert_new_place?: boolean
+          company_id: string
+          created_at?: string
+          created_by: string
+          expires_at?: string | null
+          file_link_minutes?: number
+          id?: string
+          label: string
+          last_used_at?: string | null
+          rate_per_minute?: number
+          revoked_at?: string | null
+          revoked_by?: string | null
+          sections: string[]
+          token_hash: string
+          updated_at?: string
+          use_count?: number
+        }
+        Update: {
+          alert_new_place?: boolean
+          company_id?: string
+          created_at?: string
+          created_by?: string
+          expires_at?: string | null
+          file_link_minutes?: number
+          id?: string
+          label?: string
+          last_used_at?: string | null
+          rate_per_minute?: number
+          revoked_at?: string | null
+          revoked_by?: string | null
+          sections?: string[]
+          token_hash?: string
+          updated_at?: string
+          use_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mcp_links_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mcp_links_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mcp_links_revoked_by_fkey"
+            columns: ["revoked_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       meta_integrations: {
         Row: {
           access_token_id: string
@@ -4650,6 +4770,17 @@ export type Database = {
         }
         Returns: string
       }
+      create_mcp_link: {
+        Args: {
+          p_label: string
+          p_sections: string[]
+          p_expires_in_days?: number
+          p_rate_per_minute?: number
+          p_file_link_minutes?: number
+          p_alert_new_place?: boolean
+        }
+        Returns: Json
+      }
       create_project: {
         Args: {
           p_name: string
@@ -4723,9 +4854,170 @@ export type Database = {
       }
       create_whatsapp_link: { Args: never; Returns: string }
       disconnect_whatsapp: { Args: never; Returns: undefined }
+      list_mcp_links: {
+        Args: never
+        Returns: Json
+      }
+      mcp_check: {
+        Args: {
+          p_token: string
+          p_tool?: string
+          p_ip?: string
+          p_user_agent?: string
+        }
+        Returns: Json
+      }
+      mcp_file_version: {
+        Args: {
+          p_token: string
+          p_file_id: string
+          p_version_no?: number
+        }
+        Returns: Json
+      }
+      mcp_finance: {
+        Args: {
+          p_token: string
+          p_from?: string
+          p_to?: string
+        }
+        Returns: Json
+      }
+      mcp_get_lead: {
+        Args: {
+          p_token: string
+          p_lead_id: string
+        }
+        Returns: Json
+      }
+      mcp_get_project: {
+        Args: {
+          p_token: string
+          p_project: string
+        }
+        Returns: Json
+      }
+      mcp_lead_stats: {
+        Args: {
+          p_token: string
+          p_from?: string
+          p_to?: string
+          p_group_by?: string
+        }
+        Returns: Json
+      }
+      mcp_link_uses: {
+        Args: {
+          p_id: string
+          p_page?: number
+          p_page_size?: number
+        }
+        Returns: Json
+      }
+      mcp_list_finance_entries: {
+        Args: {
+          p_token: string
+          p_kind?: string
+          p_from?: string
+          p_to?: string
+          p_category?: string
+          p_query?: string
+          p_page?: number
+          p_page_size?: number
+        }
+        Returns: Json
+      }
+      mcp_list_follow_ups: {
+        Args: {
+          p_token: string
+          p_when?: string
+          p_assignee?: string
+          p_page?: number
+          p_page_size?: number
+        }
+        Returns: Json
+      }
+      mcp_list_projects: {
+        Args: {
+          p_token: string
+          p_query?: string
+          p_status?: string
+          p_page?: number
+          p_page_size?: number
+        }
+        Returns: Json
+      }
+      mcp_overview: {
+        Args: {
+          p_token: string
+        }
+        Returns: Json
+      }
+      mcp_project_files: {
+        Args: {
+          p_token: string
+          p_project: string
+          p_folder_id?: string
+          p_query?: string
+          p_page?: number
+          p_page_size?: number
+        }
+        Returns: Json
+      }
+      mcp_search_files: {
+        Args: {
+          p_token: string
+          p_query: string
+          p_page?: number
+          p_page_size?: number
+        }
+        Returns: Json
+      }
+      mcp_search_leads: {
+        Args: {
+          p_token: string
+          p_query?: string
+          p_stage?: string
+          p_outcome?: string
+          p_owner?: string
+          p_niche?: string
+          p_source?: string
+          p_created_from?: string
+          p_created_to?: string
+          p_overdue_only?: boolean
+          p_page?: number
+          p_page_size?: number
+        }
+        Returns: Json
+      }
+      mcp_team: {
+        Args: {
+          p_token: string
+        }
+        Returns: Json
+      }
       my_notify_channels: { Args: never; Returns: Json }
+      revoke_mcp_link: {
+        Args: {
+          p_id: string
+        }
+        Returns: undefined
+      }
       set_notify_channel: { Args: { p_channel: string }; Returns: string }
       super_whatsapp_status: { Args: never; Returns: Json }
+      update_mcp_link: {
+        Args: {
+          p_id: string
+          p_label: string
+          p_sections: string[]
+          p_expires_in_days: number
+          p_rate_per_minute: number
+          p_file_link_minutes: number
+          p_alert_new_place: boolean
+          p_keep_expiry?: boolean
+        }
+        Returns: Json
+      }
       whatsapp_bot_summary: { Args: { p_wa_id: string }; Returns: Json }
       whatsapp_inbound: { Args: { p_wa_id: string; p_code?: string }; Returns: Json }
       whatsapp_silence_nag: { Args: { p_wa_id: string; p_follow_up_id: string }; Returns: Json }

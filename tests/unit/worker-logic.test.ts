@@ -175,3 +175,24 @@ describe("untouched new leads alert", () => {
     expect(d.path).toBe(`/switch?company=c1&next=${encodeURIComponent("/leads/L9")}`);
   });
 });
+
+describe("ChatGPT link alert", () => {
+  it("says who created a link, what it reads and when it expires", () => {
+    const d = describeNotification("mcp_link", {
+      event: "created", label: "My ChatGPT", actor: "Asha", sections: ["leads", "projects"], expires_at: "2027-03-16T10:30:00Z",
+    });
+    expect(d.lines[0]).toBe("🔑 ChatGPT link created");
+    expect(d.lines).toContain("Can read: Leads, Projects & files");
+    expect(d.lines).toContain("Created by: Asha");
+    expect(d.lines.find((l) => l.startsWith("Expires:"))).toMatch(/2027.*IST/);
+    expect(d).toMatchObject({ path: "/settings?tab=ai", label: "Open settings" });
+  });
+
+  it("tells admins when a link is used from a new place", () => {
+    const first = describeNotification("mcp_link", { event: "new_place", label: "My ChatGPT", ip: "1.2.3.4", user_agent: "openai-mcp", first: true });
+    expect(first.lines).toEqual(["🔑 ChatGPT link used for the first time", "Link: My ChatGPT", "From: 1.2.3.4", "App: openai-mcp",
+      "Not you or your ChatGPT? Revoke the link in Settings."]);
+    const again = describeNotification("mcp_link", { event: "new_place", label: "My ChatGPT", first: false });
+    expect(again.lines[0]).toBe("🔑 ChatGPT link used from a new place");
+  });
+});
